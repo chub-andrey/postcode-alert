@@ -1,15 +1,16 @@
-import type pg from "pg";
+import pg from "pg";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { freshTestDb } from "./helpers/test-db.js";
+import { migrate } from "../src/db/migrate.js";
+import { createTestDb, freshTestDb } from "./helpers/test-db.js";
 
 let db: pg.Client;
 
 beforeAll(async () => {
-  db = await freshTestDb();
+  db = await freshTestDb("schema");
 });
 
 afterAll(async () => {
-  await db.end();
+  await db?.end();
 });
 
 async function createUser(channelUserId: string): Promise<string> {
@@ -53,4 +54,32 @@ it("rejects the same postcode twice for one user", async () => {
   await expect(addSubscription(userId, "SW1A 1AA", "Work")).rejects.toThrow(
     /duplicate key/,
   );
+});
+
+it("treats labels that differ only in case as the same label", async () => {
+  const userId = await createUser("44");
+  await addSubscription(userId, "SW1A 1AA", "Home");
+
+  await expect(addSubscription(userId, "M1 1AE", "home")).rejects.toThrow(
+    /duplicate key/,
+  );
+});
+
+it("applies each migration once when two runs start together", async () => {
+  const url = await createTestDb("migrate_race");
+  const clients = [
+    new pg.Client({ connectionString: url }),
+    new pg.Client({ connectionString: url }),
+  ];
+  await Promise.all(clients.map((c) => c.connect()));
+  try {
+    const [first, second] = await Promise.all(clients.map((c) => migrate(c)));
+
+    expect([...first!, ...second!].sort()).toEqual([
+      "001_users_and_subscriptions.sql",
+      "002_case_insensitive_labels.sql",
+    ]);
+  } finally {
+    await Promise.all(clients.map((c) => c.end()));
+  }
 });

@@ -1,22 +1,43 @@
 import pg from "pg";
 import { migrate } from "../../src/db/migrate.js";
 
-const ADMIN_URL =
+const SERVER_URL =
   process.env.DATABASE_URL ??
   "postgres://postcode_alert:postcode_alert@localhost:5432/postcode_alert";
-const TEST_DB = "postcode_alert_test";
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-/** Recreates an empty test database, applies all migrations and returns a connected client. */
-export async function freshTestDb(): Promise<pg.Client> {
-  const admin = new pg.Client({ connectionString: ADMIN_URL });
+/**
+ * Drops and recreates an empty database `postcode_alert_test_<name>` and returns its URL.
+ * Each test file passes its own name, so files can run in parallel.
+ * Refuses to touch anything but a local server.
+ */
+export async function createTestDb(name: string): Promise<string> {
+  const server = new URL(SERVER_URL);
+  if (!LOCAL_HOSTS.has(server.hostname)) {
+    throw new Error(
+      `Refusing to create test databases on ${server.hostname}; use a local server.`,
+    );
+  }
+  const dbName = `postcode_alert_test_${name}`;
+  if (!/^[a-z0-9_]+$/.test(dbName))
+    throw new Error(`Bad test database name: ${dbName}`);
+
+  const admin = new pg.Client({ connectionString: server.href });
   await admin.connect();
-  await admin.query(`DROP DATABASE IF EXISTS ${TEST_DB} WITH (FORCE)`);
-  await admin.query(`CREATE DATABASE ${TEST_DB}`);
-  await admin.end();
+  try {
+    await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
+    await admin.query(`CREATE DATABASE ${dbName}`);
+  } finally {
+    await admin.end();
+  }
 
-  const url = new URL(ADMIN_URL);
-  url.pathname = `/${TEST_DB}`;
-  const client = new pg.Client({ connectionString: url.href });
+  server.pathname = `/${dbName}`;
+  return server.href;
+}
+
+/** Creates a fresh test database, applies all migrations and returns a connected client. */
+export async function freshTestDb(name: string): Promise<pg.Client> {
+  const client = new pg.Client({ connectionString: await createTestDb(name) });
   await client.connect();
   await migrate(client);
   return client;

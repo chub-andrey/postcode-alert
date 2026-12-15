@@ -78,6 +78,43 @@ describe("lookupPostcode", () => {
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
+  it("reports a postcode that exists but has no coordinates", async () => {
+    // Real SW1A 1AA response with the coordinates removed, as postcodes.io
+    // returns for postcodes it cannot place on a map.
+    const saved = JSON.parse(
+      readFileSync(
+        new URL(
+          "./fixtures/postcodes-io/lookup-sw1a-1aa.json",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    ) as { result: Record<string, unknown> };
+    saved.result.latitude = null;
+    saved.result.longitude = null;
+    const fetchFn = vi.fn(async () => Response.json(saved));
+
+    const result = await lookupPostcode("SW1A 1AA", fetchFn);
+
+    expect(result).toEqual({ status: "no_location", postcode: "SW1A 1AA" });
+  });
+
+  it("gives up when postcodes.io does not answer in time", async () => {
+    // Never answers; only rejects when the request is aborted.
+    const fetchFn = vi.fn(
+      (_url: string | URL | Request, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () =>
+            reject(init.signal!.reason),
+          );
+        }),
+    );
+
+    await expect(lookupPostcode("SW1A 1AA", fetchFn, 20)).rejects.toThrow(
+      "timed out after 20 ms",
+    );
+  });
+
   it("throws when postcodes.io is unavailable", async () => {
     const fetchFn = vi.fn(
       async () => new Response("Service Unavailable", { status: 503 }),
