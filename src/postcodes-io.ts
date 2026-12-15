@@ -5,6 +5,9 @@ import { normalisePostcode } from "./postcode.js";
 
 const BASE_URL = "https://api.postcodes.io";
 
+// Give up on postcodes.io after this long, so a stalled request cannot hang a reply.
+const DEFAULT_TIMEOUT_MS = 5000;
+
 export type PostcodeLookup =
   | {
       status: "found";
@@ -23,6 +26,8 @@ export type PostcodeLookup =
       terminatedMonth: number;
     }
   | { status: "not_found"; postcode: string }
+  // Exists, but postcodes.io has no coordinates for it (e.g. some PO box postcodes).
+  | { status: "no_location"; postcode: string }
   | { status: "invalid"; input: string };
 
 type Fetch = typeof fetch;
@@ -46,17 +51,22 @@ interface TerminatedResult {
 export async function lookupPostcode(
   input: string,
   fetchFn: Fetch = fetch,
+  timeoutMs: number = DEFAULT_TIMEOUT_MS,
 ): Promise<PostcodeLookup> {
   const postcode = normalisePostcode(input);
   if (!postcode) return { status: "invalid", input };
 
   const path = encodeURIComponent(postcode.replace(" ", ""));
 
-  const found = await getJson<LookupResult>(fetchFn, `/postcodes/${path}`);
+  const found = await getJson<LookupResult>(
+    fetchFn,
+    `/postcodes/${path}`,
+    timeoutMs,
+  );
   if (found) {
     // A handful of postcodes have no coordinates; we cannot place them on a map.
     if (found.latitude === null || found.longitude === null) {
-      return { status: "not_found", postcode };
+      return { status: "no_location", postcode: found.postcode };
     }
     return {
       status: "found",
@@ -73,6 +83,7 @@ export async function lookupPostcode(
   const terminated = await getJson<TerminatedResult>(
     fetchFn,
     `/terminated_postcodes/${path}`,
+    timeoutMs,
   );
   if (terminated) {
     return {
@@ -86,9 +97,25 @@ export async function lookupPostcode(
   return { status: "not_found", postcode };
 }
 
-// Returns the `result` field, null on 404, and throws on any other failure.
-async function getJson<T>(fetchFn: Fetch, path: string): Promise<T | null> {
-  const response = await fetchFn(`${BASE_URL}${path}`);
+// Returns the `result` field, null on 404, and throws on any other failure or timeout.
+async function getJson<T>(
+  fetchFn: Fetch,
+  path: string,
+  timeoutMs: number,
+): Promise<T | null> {
+  let response: Response;
+  try {
+    response = await fetchFn(`${BASE_URL}${path}`, {
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "TimeoutError") {
+      throw new Error(`postcodes.io ${path} timed out after ${timeoutMs} ms`, {
+        cause: err,
+      });
+    }
+    throw err;
+  }
   if (response.status === 404) return null;
   if (!response.ok) {
     throw new Error(`postcodes.io ${path} failed with HTTP ${response.status}`);
