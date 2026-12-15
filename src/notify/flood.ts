@@ -4,6 +4,7 @@ import { ensureFloodArea, FLOOD_BUFFER_METRES } from "../flood-relevance.js";
 import { SOURCE } from "../ingest/ea-flood.js";
 import {
   type FloodItem,
+  type FloodSeverity,
   floodMessage,
   isFloodSeverity,
 } from "../messages/flood.js";
@@ -211,4 +212,31 @@ export function inQuietHours(
   return from <= to
     ? current >= from && current < to
     : current >= from || current < to;
+}
+
+export interface ActiveFlood {
+  severity: FloodSeverity;
+  areaName: string;
+}
+
+/** Flood warnings in force now that would be sent to this subscription, most severe first. */
+export async function activeFloodsFor(
+  db: pg.ClientBase,
+  subscriptionId: string,
+): Promise<ActiveFlood[]> {
+  const rows = await db.query<{ severity: string; area_name: string }>(
+    `SELECT e.severity, fa.label AS area_name
+     FROM events e
+     JOIN flood_areas fa ON fa.id = e.source_id
+     JOIN subscriptions s ON s.id = $2 AND ST_DWithin(fa.geometry, s.location, $3)
+     WHERE e.source = $1 AND e.status = 'active'
+     ORDER BY e.severity DESC, fa.label`,
+    [SOURCE, subscriptionId, FLOOD_BUFFER_METRES],
+  );
+  return rows.rows
+    .filter((r) => isFloodSeverity(r.severity))
+    .map((r) => ({
+      severity: r.severity as FloodSeverity,
+      areaName: r.area_name,
+    }));
 }

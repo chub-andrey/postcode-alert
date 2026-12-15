@@ -1,6 +1,7 @@
 import type pg from "pg";
 import { checkFloodRelevance, floodAreaNamesNear } from "../flood-relevance.js";
 import { text } from "../messages/bot.js";
+import { activeFloodsFor } from "../notify/flood.js";
 import { lookupPostcode, type PostcodeLookup } from "../postcodes-io.js";
 import {
   addSubscription,
@@ -165,7 +166,15 @@ export class BotLogic {
             : [];
         const { label: saved, postcode } = result.subscription;
         return {
-          reply: { text: text.added(saved, postcode, flood, areas) },
+          reply: {
+            text: text.added(
+              saved,
+              postcode,
+              flood,
+              areas,
+              await activeFloodsFor(this.db, result.subscription.id),
+            ),
+          },
           added: true,
         };
       }

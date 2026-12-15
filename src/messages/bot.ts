@@ -2,6 +2,7 @@
 // Plain text only (no HTML), so a long message can never break on a cut tag.
 
 import type { FloodStatus } from "../subscriptions.js";
+import { type FloodSeverity, floodSeverityName } from "./flood.js";
 
 export const BOT_DESCRIPTION =
   "Emergency alerts for your UK postcodes. Floods now; power cuts, severe weather and air quality are coming. " +
@@ -50,10 +51,14 @@ export const text = {
     postcode: string,
     flood: FloodStatus,
     areas: string[] = [],
+    now: { severity: FloodSeverity; areaName: string }[] = [],
   ) =>
-    [`✅ Added: ${label} — ${postcode}`, "", floodLine(flood, areas)].join(
-      "\n",
-    ),
+    [
+      `✅ Added: ${label} — ${postcode}`,
+      "",
+      floodLine(flood, areas),
+      ...rightNow(flood, now),
+    ].join("\n"),
   noPostcodes:
     "You don't follow any postcodes yet. Send me one, e.g. SW1A 1AA.",
   list: (items: { label: string; postcode: string; flood: FloodStatus }[]) =>
@@ -108,4 +113,22 @@ function floodShort(flood: FloodStatus): string {
     case "unknown":
       return "flood risk not checked yet";
   }
+}
+
+/** Says what is in force now, so a quiet card is not mistaken for a missing alert. */
+function rightNow(
+  flood: FloodStatus,
+  now: { severity: FloodSeverity; areaName: string }[],
+): string[] {
+  if (flood !== "in_warning_area" && flood !== "in_alert_area") return [];
+  if (now.length === 0)
+    return ["", "Right now: no flood warnings or alerts in force here."];
+  return [
+    "",
+    ...now.map(
+      (f) =>
+        `Right now: ${floodSeverityName(f.severity)} in force — ${f.areaName}.`,
+    ),
+    "Details in the next message.",
+  ];
 }

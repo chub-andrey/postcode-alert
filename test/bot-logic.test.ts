@@ -10,6 +10,7 @@ import {
   vi,
 } from "vitest";
 import { BotLogic, type PendingPostcodes } from "../src/bot/logic.js";
+import { syncEvents } from "../src/ingest/sync-events.js";
 import type { PostcodeLookup } from "../src/postcodes-io.js";
 import { freshTestDb } from "./helpers/test-db.js";
 
@@ -24,7 +25,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  await db.query("TRUNCATE users, flood_areas CASCADE");
+  await db.query("TRUNCATE users, events, flood_areas CASCADE");
 });
 
 function fixtureText(name: string): string {
@@ -84,6 +85,8 @@ describe("BotLogic", () => {
         "🌊 Floods: homes here can flood. Environment Agency flood warning area: Tidal Thames at Westminster.",
         "You'll get flood alerts.",
         "ℹ️ Get ready: https://www.gov.uk/prepare-for-flooding",
+        "",
+        "Right now: no flood warnings or alerts in force here.",
       ].join("\n"),
     );
     expect((await logic.list("1")).text).toBe(
@@ -102,6 +105,30 @@ describe("BotLogic", () => {
 
     expect(added).toBe(true);
     expect(reply.text).toMatch(/^✅ Added: Home — SY10 8PG/);
+  });
+
+  it("says on the card when a warning is in force now", async () => {
+    await syncEvents(db, "ea_flood", [
+      {
+        source: "ea_flood",
+        sourceId: "063FWT23WestminC",
+        type: "flood",
+        severity: "flood_warning",
+        status: "active",
+        title: "Flood warning",
+        details: "Flooding is expected.",
+        validFrom: null,
+        raw: {},
+      },
+    ]);
+    const logic = bot();
+    await logic.text("1", "SW1A 1AA");
+
+    const { reply } = await logic.text("1", "Home");
+
+    expect(reply.text).toMatch(
+      /\n\nRight now: Flood Warning in force — Tidal Thames at Westminster\.\nDetails in the next message\.$/,
+    );
   });
 
   it("explains postcodes it cannot add", async () => {

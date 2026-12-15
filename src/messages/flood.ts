@@ -48,6 +48,10 @@ const SOURCE = "Source: Environment Agency";
 /** EA messages can be long; show the opening lines, the rest is on the official page. */
 const EA_LINES = 2;
 
+export function floodSeverityName(severity: FloodSeverity): string {
+  return NAMES[severity];
+}
+
 export function isFloodSeverity(value: string): value is FloodSeverity {
   return value in NAMES;
 }
