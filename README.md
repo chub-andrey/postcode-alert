@@ -49,6 +49,10 @@ Postcodes that show each case (checked on 15 December 2026; live warnings change
 | `ZZ99 1ZZ` | Well-formed but does not exist                                                                                         |
 | `hello`    | Not a postcode                                                                                                         |
 
+### Poll flood warnings
+
+`npm run poll` fetches Environment Agency flood warnings every 5 minutes and keeps the `events` table current (`npm run poll -- --once` for a single run). It prints what would be announced; nothing is sent yet.
+
 Other checks: `npm run lint`, `npm run typecheck`, `npm run format:check`. Stop the database with `npm run db:down`.
 
 ## Licence
