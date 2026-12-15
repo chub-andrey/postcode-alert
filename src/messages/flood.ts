@@ -45,8 +45,6 @@ const FLOODLINE = "Floodline 0345 988 1188";
 const HELP_URL = "https://www.gov.uk/help-during-flood";
 const AREA_URL = "https://check-for-flooding.service.gov.uk/target-area/";
 const SOURCE = "Source: Environment Agency";
-/** EA messages can be long; show the opening lines, the rest is on the official page. */
-const EA_LINES = 2;
 
 export function floodSeverityName(severity: FloodSeverity): string {
   return NAMES[severity];
@@ -112,9 +110,8 @@ function itemText(item: FloodItem, where: string | null): string {
     .filter(Boolean);
   const lines = [heading, item.areaName, ""];
   if (eaLines.length > 0) {
-    lines.push(...eaLines.slice(0, EA_LINES));
-    if (eaLines.length > EA_LINES)
-      lines.push("… full message at the link below.");
+    // The whole EA message, as received: the channel splits it on whole lines if needed.
+    lines.push(...eaLines);
     lines.push("");
   }
   lines.push("What to do:", ...ADVICE[item.severity].map((a) => `• ${a}`), "");

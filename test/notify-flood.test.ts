@@ -167,7 +167,7 @@ describe("notifyFloods", () => {
         "",
         "Tide levels are expected to be high.",
         "Flooding of property is expected.",
-        "… full message at the link below.",
+        "Avoid the riverside.",
         "",
         "What to do:",
         "• Act now: move people, pets and valuables upstairs",
