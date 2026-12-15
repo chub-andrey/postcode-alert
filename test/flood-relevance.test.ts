@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { checkFloodRelevance } from "../src/flood-relevance.js";
+import { checkFloodRelevance, floodCheckAt } from "../src/flood-relevance.js";
 import type { PostcodeLookup } from "../src/postcodes-io.js";
 import {
   addSubscription,
@@ -80,12 +80,12 @@ async function savedStatus(subscriptionId: string): Promise<string> {
 }
 
 describe("checkFloodRelevance", () => {
-  it("marks a postcode next to a flood area as in_area and caches the outlines", async () => {
+  it("marks a postcode next to a Flood Warning area as in_warning_area and caches the outlines", async () => {
     const id = await addSw1a();
     const fetchFn = fakeEa();
 
-    expect(await checkFloodRelevance(db, id, fetchFn)).toBe("in_area");
-    expect(await savedStatus(id)).toBe("in_area");
+    expect(await checkFloodRelevance(db, id, fetchFn)).toBe("in_warning_area");
+    expect(await savedStatus(id)).toBe("in_warning_area");
     const cached = await db.query(
       "SELECT 1 FROM flood_areas WHERE geometry IS NOT NULL",
     );
@@ -100,6 +100,19 @@ describe("checkFloodRelevance", () => {
 
     // Only the area list; all 8 polygons were cached by the previous test.
     expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it("marks a postcode within 500 m of a wide Flood Alert area only as in_alert_area", async () => {
+    // Real list with the Flood Warning area at 27 m removed; the alert area 063WAT232N is 27 m away.
+    const id = await addSw1a();
+
+    const status = await checkFloodRelevance(
+      db,
+      id,
+      fakeEa(["063WAT232N", "063FWT23WestminA"]),
+    );
+
+    expect(status).toBe("in_alert_area");
   });
 
   it("marks a postcode with flood areas only further than 500 m away as not_in_area", async () => {
@@ -145,5 +158,29 @@ describe("checkFloodRelevance", () => {
 
     expect(await checkFloodRelevance(db, id, fetchFn)).toBe("unknown");
     expect(await savedStatus(id)).toBe("unknown");
+  });
+});
+
+describe("floodCheckAt", () => {
+  it("lists nearby flood areas nearest first, with distances from the real outlines", async () => {
+    const check = await floodCheckAt(
+      db,
+      { country: "England", latitude: 51.50101, longitude: -0.141563 },
+      fakeEa(),
+    );
+
+    expect(check.status).toBe("in_warning_area");
+    expect(
+      check.areas.map((a) => [a.id, a.kind, Math.round(a.metres)]),
+    ).toEqual([
+      ["063FWT23WestminC", "warning", 27],
+      ["063WAT232N", "alert", 27],
+      ["063FWT23WestminA", "warning", 569],
+      ["063FWT23WestminB", "warning", 924],
+      ["063WAT23Central", "alert", 1179],
+      ["063FWT23BermH", "warning", 1365],
+      ["063WAT232S", "alert", 1365],
+      ["064FAG99SElondon", "alert", 8828],
+    ]);
   });
 });

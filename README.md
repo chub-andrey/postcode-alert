@@ -32,6 +32,23 @@ npm run db:migrate      # create or update the tables
 npm test                # tests need the database running, but no internet
 ```
 
+### Try it on a real postcode
+
+`npm run try -- "SW1A 1AA"` looks the postcode up on postcodes.io, checks it against Environment Agency flood areas and shows any current flood warnings for it. It calls the live APIs and needs the local database (`npm run db:up`).
+
+Postcodes that show each case (checked on 15 December 2026; live warnings change):
+
+| Postcode   | What it shows                                                                                                          |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `SY10 8HE` | In a wide Flood Alert area (267 m), with a live Flood Alert at the time of checking; no Flood Warning area within 1 km |
+| `SY10 8HU` | Just outside a flood area (522 m): no alerts; the nearby alert is not sent                                             |
+| `SW1A 1AA` | In a Flood Warning area (27 m): homes can flood; several more areas nearby                                             |
+| `CF10 1EP` | Wales: flood alerts not available yet (same for `EH1 1YZ`, `BT1 5GS`)                                                  |
+| `GY1 1AA`  | Exists but has no location (Channel Islands)                                                                           |
+| `AB1 0AA`  | No longer in use                                                                                                       |
+| `ZZ99 1ZZ` | Well-formed but does not exist                                                                                         |
+| `hello`    | Not a postcode                                                                                                         |
+
 Other checks: `npm run lint`, `npm run typecheck`, `npm run format:check`. Stop the database with `npm run db:down`.
 
 ## Licence

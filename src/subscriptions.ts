@@ -26,8 +26,13 @@ export interface Subscription {
   floodStatus: FloodStatus;
 }
 
-/** See migrations/004_subscription_flood_status.sql. */
-export type FloodStatus = "unknown" | "in_area" | "not_in_area" | "unavailable";
+/** See migrations/004_subscription_flood_status.sql and 005_flood_area_kinds.sql. */
+export type FloodStatus =
+  | "unknown"
+  | "in_warning_area"
+  | "in_alert_area"
+  | "not_in_area"
+  | "unavailable";
 
 export type AddResult =
   | { status: "added"; subscription: Subscription }
