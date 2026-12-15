@@ -1,0 +1,58 @@
+{ 
+  "@context" : "http://environment.data.gov.uk/flood-monitoring/meta/context.jsonld" ,
+  "meta" : { 
+    "publisher" : "Environment Agency" ,
+    "licence" : "http://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" ,
+    "documentation" : "http://environment.data.gov.uk/flood-monitoring/doc/reference" ,
+    "version" : "0.9" ,
+    "comment" : "Status: Beta service" ,
+    "hasFormat" : [ "http://environment.data.gov.uk/flood-monitoring/id/floods.csv", "http://environment.data.gov.uk/flood-monitoring/id/floods.rdf", "http://environment.data.gov.uk/flood-monitoring/id/floods.ttl", "http://environment.data.gov.uk/flood-monitoring/id/floods.html" ]
+  }
+   ,
+  "items" : [ { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/floods/031WAF114" ,
+    "description" : "Severn Vyrnwy confluence" ,
+    "eaAreaName" : "West Midlands" ,
+    "eaRegionName" : "No longer used" ,
+    "floodArea" : { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/floodAreas/031WAF114" ,
+      "county" : "Shropshire" ,
+      "notation" : "031WAF114" ,
+      "polygon" : "http://environment.data.gov.uk/flood-monitoring/id/floodAreas/031WAF114/polygon" ,
+      "riverOrSea" : "River Severn, River Vyrnwy"
+    }
+     ,
+    "floodAreaID" : "031WAF114" ,
+    "isTidal" : false ,
+    "message" : "Rising river levels overnight may lead to flooding.\nFlooding is possible on Wednesday 16 December .\nFlooding may affect low lying land and roads adjacent to the river from the Welsh border at Llawnt to Shrawardine near Shrewsbury. Other locations that may be affected include Llanymynech, Maesbrook and Melverley. Roads between Maesbrook, Melverley and Pentre start to flood.\nWe are closely monitoring the situation .\nTake care and avoid walking, cycling or driving through flood water. \nThis message will be updated by 11:00AM on Wednesday 16 December or as the situation changes.\n" ,
+    "severity" : "Flood alert" ,
+    "severityLevel" : 3 ,
+    "timeMessageChanged" : "2026-12-15T16:06:00" ,
+    "timeRaised" : "2026-12-15T16:06:22" ,
+    "timeSeverityChanged" : "2026-12-15T16:06:00"
+  }
+  , { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/floods/054WATBT1" ,
+    "description" : "The tidal Rivers Bure, Ant and Thurne" ,
+    "eaAreaName" : "East Anglia" ,
+    "eaRegionName" : "No longer used" ,
+    "floodArea" : { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/floodAreas/054WATBT1" ,
+      "county" : "Norfolk" ,
+      "notation" : "054WATBT1" ,
+      "polygon" : "http://environment.data.gov.uk/flood-monitoring/id/floodAreas/054WATBT1/polygon" ,
+      "riverOrSea" : "Bure, Ant, Thurne"
+    }
+     ,
+    "floodAreaID" : "054WATBT1" ,
+    "isTidal" : true ,
+    "message" : "There is no longer a threat of flooding.\nThe previous tide of concern has now passed,  the weather is more settled and no flooding is expected.  \nWe will continue to monitor the situation and will issue further alerts or warnings if necessary. \nContinue to take care on waterside roads and footpaths and don't put yourself in unnecessary danger.  \n" ,
+    "severity" : "Warning no longer in force" ,
+    "severityLevel" : 4 ,
+    "timeMessageChanged" : "2026-12-15T09:23:00" ,
+    "timeRaised" : "2026-12-15T09:23:31" ,
+    "timeSeverityChanged" : "2026-12-15T09:23:00"
+  }
+   ]
+}
+
