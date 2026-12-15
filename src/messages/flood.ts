@@ -1,7 +1,7 @@
 // Every user-facing flood text lives here, so it can be reviewed and translated in one place.
-// Rules (SPEC MVP item 3): facts come only from the EA message; advice and phone numbers are
-// our fixed texts per level; the EA text is never reworded; every alert credits the source.
-// The advice below is a draft to be checked against GOV.UK guidance before launch.
+// Rules (SPEC MVP item 3): facts come only from the EA message, shown in full and never
+// reworded; phone numbers and links are our fixed texts; every alert credits the source.
+// Our own per-level advice is planned (SPEC, out of MVP), once checked against GOV.UK.
 
 export type FloodSeverity =
   "severe_flood_warning" | "flood_warning" | "flood_alert";
@@ -22,23 +22,6 @@ const ICONS: Record<FloodSeverity, string> = {
   severe_flood_warning: "🆘",
   flood_warning: "🚨",
   flood_alert: "⚠️",
-};
-
-const ADVICE: Record<FloodSeverity, string[]> = {
-  flood_alert: [
-    "Avoid walking, cycling or driving through flood water",
-    "Be ready to act if this becomes a Flood Warning",
-  ],
-  flood_warning: [
-    "Act now: move people, pets and valuables upstairs",
-    "Turn off gas, water and electricity if it is safe to",
-    "Never walk, cycle or drive through flood water",
-  ],
-  severe_flood_warning: [
-    "Danger to life: follow advice from the emergency services",
-    "Be ready to leave your home; call 999 if you are in danger",
-    "Never walk, cycle or drive through flood water",
-  ],
 };
 
 const FLOODLINE = "Floodline 0345 988 1188";
@@ -114,7 +97,6 @@ function itemText(item: FloodItem, where: string | null): string {
     lines.push(...eaLines);
     lines.push("");
   }
-  lines.push("What to do:", ...ADVICE[item.severity].map((a) => `• ${a}`), "");
   lines.push(
     `Who to call: ${FLOODLINE}`,
     map,
