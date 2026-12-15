@@ -9,8 +9,15 @@ const DEFAULT_TIMEOUT_MS = 15_000;
 
 type Fetch = typeof fetch;
 
+/**
+ * alert: Flood Alert Area, wide; flooding of land and roads is possible.
+ * warning: Flood Warning Area, narrow; homes and businesses are expected to flood.
+ */
+export type FloodAreaKind = "alert" | "warning";
+
 export interface FloodArea {
   id: string;
+  kind: FloodAreaKind;
   label: string;
   description: string | null;
   county: string | null;
@@ -27,6 +34,20 @@ interface AreaItem {
   label: string;
   description?: string;
   county?: string;
+  floodWatchArea?: string;
+}
+
+/**
+ * Warning areas name their parent alert area in `floodWatchArea`, and their codes
+ * have "FW" after the three-digit prefix (063FWT23WestminC); alert areas have neither.
+ */
+export function floodAreaKind(item: {
+  notation: string;
+  floodWatchArea?: string;
+}): FloodAreaKind {
+  return item.floodWatchArea || /^\d{3}FW/.test(item.notation)
+    ? "warning"
+    : "alert";
 }
 
 /**
@@ -52,6 +73,7 @@ export async function fetchFloodAreasNear(
   }
   return (body.items as AreaItem[]).map((item) => ({
     id: item.notation,
+    kind: floodAreaKind(item),
     label: item.label,
     description: item.description ?? null,
     county: item.county ?? null,

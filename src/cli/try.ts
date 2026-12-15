@@ -50,17 +50,31 @@ async function main(input: string): Promise<void> {
       );
       return;
     }
-    console.log(
-      check.status === "in_area"
-        ? "Floods:   in a flood area (within 500 m): flood alerts apply."
-        : "Floods:   not in a flood area: no flood alerts for this postcode.",
-    );
+    const nearestWarning = check.areas.find((a) => a.kind === "warning");
+    if (check.status === "in_warning_area") {
+      console.log(
+        "Floods:   in a Flood Warning area (within 500 m): homes here can flood.",
+      );
+    } else if (check.status === "in_alert_area") {
+      console.log(
+        "Floods:   in a wide Flood Alert area only: nearby land and roads can flood.",
+      );
+      console.log(
+        nearestWarning
+          ? `          Nearest Flood Warning area (homes at risk): ${Math.round(nearestWarning.metres)} m, ${nearestWarning.label}.`
+          : "          No Flood Warning area (homes at risk) within 1 km.",
+      );
+    } else {
+      console.log(
+        "Floods:   not in a flood area: no flood alerts for this postcode.",
+      );
+    }
     for (const area of check.areas.slice(0, 8)) {
       const where =
         area.metres === 0 ? "inside" : `${Math.round(area.metres)} m`;
       const mark = area.metres <= 500 ? "*" : " ";
       console.log(
-        `          ${mark} ${area.id.padEnd(17)} ${where.padStart(7)}  ${area.label}`,
+        `          ${mark} ${area.id.padEnd(17)} ${area.kind.padEnd(7)} ${where.padStart(7)}  ${area.label}`,
       );
     }
     if (check.areas.length > 8)

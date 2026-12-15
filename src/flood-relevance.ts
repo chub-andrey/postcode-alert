@@ -2,6 +2,7 @@ import type pg from "pg";
 import {
   fetchFloodAreaPolygon,
   fetchFloodAreasNear,
+  type FloodAreaKind,
 } from "./ingest/ea-flood-areas.js";
 import type { FloodStatus } from "./subscriptions.js";
 
@@ -22,6 +23,7 @@ export interface Place {
 
 export interface NearbyArea {
   id: string;
+  kind: FloodAreaKind;
   label: string;
   /** Distance from the postcode point to the area outline; 0 if inside. */
   metres: number;
@@ -51,14 +53,19 @@ export async function floodCheckAt(
     fetchFn,
   );
   const result = await db.query<NearbyArea>(
-    `SELECT id, label,
+    `SELECT id, kind, label,
             ST_Distance(geometry, ST_MakePoint($2, $3)::geography) AS metres
      FROM flood_areas WHERE id = ANY ($1) ORDER BY metres, id`,
     [ids, place.longitude, place.latitude],
   );
   const areas = result.rows;
-  const near = areas.some((a) => a.metres <= FLOOD_BUFFER_METRES);
-  return { status: near ? "in_area" : "not_in_area", areas };
+  const within = areas.filter((a) => a.metres <= FLOOD_BUFFER_METRES);
+  const status = within.some((a) => a.kind === "warning")
+    ? "in_warning_area"
+    : within.length > 0
+      ? "in_alert_area"
+      : "not_in_area";
+  return { status, areas };
 }
 
 /**
@@ -118,15 +125,25 @@ async function cacheAreasNear(
   const have = new Set(cached.rows.map((r) => r.id));
 
   for (const area of areas) {
-    if (have.has(area.id)) continue;
+    if (have.has(area.id)) {
+      // Outline cached; keep the details current.
+      await db.query(
+        `UPDATE flood_areas SET kind = $2, label = $3, description = $4, county = $5
+         WHERE id = $1`,
+        [area.id, area.kind, area.label, area.description, area.county],
+      );
+      continue;
+    }
     const geometry = await fetchFloodAreaPolygon(area.id, fetchFn);
     await db.query(
-      `INSERT INTO flood_areas (id, label, description, county, geometry)
-       VALUES ($1, $2, $3, $4, ST_GeomFromGeoJSON($5)::geography)
-       ON CONFLICT (id) DO UPDATE SET label = EXCLUDED.label, description = EXCLUDED.description,
-         county = EXCLUDED.county, geometry = EXCLUDED.geometry, fetched_at = now()`,
+      `INSERT INTO flood_areas (id, kind, label, description, county, geometry)
+       VALUES ($1, $2, $3, $4, $5, ST_GeomFromGeoJSON($6)::geography)
+       ON CONFLICT (id) DO UPDATE SET kind = EXCLUDED.kind, label = EXCLUDED.label,
+         description = EXCLUDED.description, county = EXCLUDED.county,
+         geometry = EXCLUDED.geometry, fetched_at = now()`,
       [
         area.id,
+        area.kind,
         area.label,
         area.description,
         area.county,
