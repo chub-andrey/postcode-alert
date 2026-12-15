@@ -102,3 +102,26 @@ export async function fetchFloodAreaPolygon(
   }
   return geometry;
 }
+
+/** One flood area's details by code, or null if EA does not know it. */
+export async function fetchFloodArea(
+  id: string,
+  fetchFn: Fetch = fetch,
+  timeoutMs: number = DEFAULT_TIMEOUT_MS,
+): Promise<FloodArea | null> {
+  const body = await getJson<{ items?: AreaItem }>(
+    `${BASE_URL}/${encodeURIComponent(id)}`,
+    fetchFn,
+    timeoutMs,
+    `EA flood area ${id}`,
+  );
+  const item = body?.items;
+  if (!item) return null;
+  return {
+    id: item.notation,
+    kind: floodAreaKind(item),
+    label: item.label,
+    description: item.description ?? null,
+    county: item.county ?? null,
+  };
+}

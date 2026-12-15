@@ -1,5 +1,8 @@
 import type pg from "pg";
 import {
+  type AreaGeometry,
+  type FloodArea,
+  fetchFloodArea,
   fetchFloodAreaPolygon,
   fetchFloodAreasNear,
   type FloodAreaKind,
@@ -134,22 +137,50 @@ async function cacheAreasNear(
       );
       continue;
     }
-    const geometry = await fetchFloodAreaPolygon(area.id, fetchFn);
-    await db.query(
-      `INSERT INTO flood_areas (id, kind, label, description, county, geometry)
-       VALUES ($1, $2, $3, $4, $5, ST_GeomFromGeoJSON($6)::geography)
-       ON CONFLICT (id) DO UPDATE SET kind = EXCLUDED.kind, label = EXCLUDED.label,
-         description = EXCLUDED.description, county = EXCLUDED.county,
-         geometry = EXCLUDED.geometry, fetched_at = now()`,
-      [
-        area.id,
-        area.kind,
-        area.label,
-        area.description,
-        area.county,
-        JSON.stringify(geometry),
-      ],
+    await saveFloodArea(
+      db,
+      area,
+      await fetchFloodAreaPolygon(area.id, fetchFn),
     );
   }
   return ids;
+}
+
+/** Stores a flood area with its outline, replacing any older copy. */
+export async function saveFloodArea(
+  db: pg.ClientBase,
+  area: FloodArea,
+  geometry: AreaGeometry,
+): Promise<void> {
+  await db.query(
+    `INSERT INTO flood_areas (id, kind, label, description, county, geometry)
+     VALUES ($1, $2, $3, $4, $5, ST_GeomFromGeoJSON($6)::geography)
+     ON CONFLICT (id) DO UPDATE SET kind = EXCLUDED.kind, label = EXCLUDED.label,
+       description = EXCLUDED.description, county = EXCLUDED.county,
+       geometry = EXCLUDED.geometry, fetched_at = now()`,
+    [
+      area.id,
+      area.kind,
+      area.label,
+      area.description,
+      area.county,
+      JSON.stringify(geometry),
+    ],
+  );
+}
+
+/** Makes sure a flood area and its outline are cached, fetching them from EA if not. */
+export async function ensureFloodArea(
+  db: pg.ClientBase,
+  id: string,
+  fetchFn: Fetch = fetch,
+): Promise<void> {
+  const cached = await db.query(
+    "SELECT 1 FROM flood_areas WHERE id = $1 AND geometry IS NOT NULL",
+    [id],
+  );
+  if (cached.rowCount) return;
+  const area = await fetchFloodArea(id, fetchFn);
+  if (!area) throw new Error(`EA does not know flood area ${id}`);
+  await saveFloodArea(db, area, await fetchFloodAreaPolygon(id, fetchFn));
 }
