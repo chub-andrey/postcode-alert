@@ -1,5 +1,5 @@
 import type pg from "pg";
-import { checkFloodRelevance } from "../flood-relevance.js";
+import { checkFloodRelevance, floodAreaNamesNear } from "../flood-relevance.js";
 import { text } from "../messages/bot.js";
 import { lookupPostcode, type PostcodeLookup } from "../postcodes-io.js";
 import {
@@ -155,9 +155,17 @@ export class BotLogic {
           result.subscription.id,
           this.fetchFn,
         );
+        const areas =
+          flood === "in_warning_area" || flood === "in_alert_area"
+            ? await floodAreaNamesNear(
+                this.db,
+                result.subscription.id,
+                flood === "in_warning_area" ? "warning" : "alert",
+              )
+            : [];
         const { label: saved, postcode } = result.subscription;
         return {
-          reply: { text: text.added(saved, postcode, flood) },
+          reply: { text: text.added(saved, postcode, flood, areas) },
           added: true,
         };
       }

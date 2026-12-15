@@ -45,7 +45,7 @@ const FLOODLINE = "Floodline 0345 988 1188";
 const HELP_URL = "https://www.gov.uk/help-during-flood";
 const AREA_URL = "https://check-for-flooding.service.gov.uk/target-area/";
 const SOURCE = "Source: Environment Agency";
-/** EA messages can be long; show the opening lines and keep the rest for "Details". */
+/** EA messages can be long; show the opening lines, the rest is on the official page. */
 const EA_LINES = 2;
 
 export function isFloodSeverity(value: string): value is FloodSeverity {
@@ -84,7 +84,7 @@ export function floodMessage(to: Recipient, items: FloodItem[]): string {
 function itemText(item: FloodItem, where: string | null): string {
   const name = NAMES[item.severity];
   const suffix = where ? ` — ${where}` : "";
-  const map = `🗺 Map and official warning: ${AREA_URL}${item.areaId}`;
+  const map = `🗺 Full warning and map: ${AREA_URL}${item.areaId}`;
 
   if (item.ended) {
     return [
@@ -110,7 +110,7 @@ function itemText(item: FloodItem, where: string | null): string {
   if (eaLines.length > 0) {
     lines.push(...eaLines.slice(0, EA_LINES));
     if (eaLines.length > EA_LINES)
-      lines.push("[Details: full message from the Environment Agency]");
+      lines.push("… full message at the link below.");
     lines.push("");
   }
   lines.push("What to do:", ...ADVICE[item.severity].map((a) => `• ${a}`), "");

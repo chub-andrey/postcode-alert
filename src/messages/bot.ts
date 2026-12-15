@@ -44,8 +44,16 @@ export const text = {
     `You already use the name "${label}". Send another name.`,
   limitReached:
     "You can follow up to 5 postcodes. Remove one with /remove first.",
-  added: (label: string, postcode: string, flood: FloodStatus) =>
-    [`✅ Added: ${label} — ${postcode}`, "", floodLine(flood)].join("\n"),
+  /** `areas`: names of the flood areas that make this postcode relevant, nearest first. */
+  added: (
+    label: string,
+    postcode: string,
+    flood: FloodStatus,
+    areas: string[] = [],
+  ) =>
+    [`✅ Added: ${label} — ${postcode}`, "", floodLine(flood, areas)].join(
+      "\n",
+    ),
   noPostcodes:
     "You don't follow any postcodes yet. Send me one, e.g. SW1A 1AA.",
   list: (items: { label: string; postcode: string; flood: FloodStatus }[]) =>
@@ -69,12 +77,15 @@ export const text = {
     "There's nothing to delete: I don't hold any data about you.",
 };
 
-function floodLine(flood: FloodStatus): string {
+const PREPARE = "ℹ️ Get ready: https://www.gov.uk/prepare-for-flooding";
+
+function floodLine(flood: FloodStatus, areas: string[]): string {
+  const named = areas.length > 0 ? `: ${areas.join("; ")}` : "";
   switch (flood) {
     case "in_warning_area":
-      return "🌊 Floods: homes here can flood (Environment Agency flood warning area). You'll get flood alerts.\nℹ️ Get ready: https://www.gov.uk/prepare-for-flooding";
+      return `🌊 Floods: homes here can flood. Environment Agency flood warning area${named}.\nYou'll get flood alerts.\n${PREPARE}`;
     case "in_alert_area":
-      return "🌊 Floods: you're in a wide flood alert area. Nearby land and roads can flood. You'll get flood alerts.\nℹ️ Get ready: https://www.gov.uk/prepare-for-flooding";
+      return `🌊 Floods: you're in a wide flood alert area${named}. Nearby land and roads can flood.\nYou'll get flood alerts.\n${PREPARE}`;
     case "not_in_area":
       return "🌊 Floods: your area is not in an Environment Agency flood warning area.";
     case "unavailable":

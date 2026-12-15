@@ -77,8 +77,14 @@ describe("BotLogic", () => {
     const { reply, added } = await logic.text("1", "Home");
 
     expect(added).toBe(true);
-    expect(reply.text).toMatch(
-      /^✅ Added: Home — SW1A 1AA\n\n🌊 Floods: homes here can flood/,
+    expect(reply.text).toBe(
+      [
+        "✅ Added: Home — SW1A 1AA",
+        "",
+        "🌊 Floods: homes here can flood. Environment Agency flood warning area: Tidal Thames at Westminster.",
+        "You'll get flood alerts.",
+        "ℹ️ Get ready: https://www.gov.uk/prepare-for-flooding",
+      ].join("\n"),
     );
     expect((await logic.list("1")).text).toBe(
       "Your postcodes:\n• Home — SW1A 1AA: flood warning area",
