@@ -22,7 +22,12 @@ export interface Subscription {
   district: string;
   latitude: number;
   longitude: number;
+  country: string | null;
+  floodStatus: FloodStatus;
 }
+
+/** See migrations/004_subscription_flood_status.sql. */
+export type FloodStatus = "unknown" | "in_area" | "not_in_area" | "unavailable";
 
 export type AddResult =
   | { status: "added"; subscription: Subscription }
@@ -92,8 +97,8 @@ export async function addSubscription(
     }
 
     const inserted = await db.query<{ id: string }>(
-      `INSERT INTO subscriptions (user_id, postcode, label, location, district)
-       VALUES ($1, $2, $3, ST_MakePoint($4, $5)::geography, $6)
+      `INSERT INTO subscriptions (user_id, postcode, label, location, district, country)
+       VALUES ($1, $2, $3, ST_MakePoint($4, $5)::geography, $6, $7)
        RETURNING id`,
       [
         userId,
@@ -102,6 +107,7 @@ export async function addSubscription(
         found.longitude,
         found.latitude,
         found.outcode,
+        found.country,
       ],
     );
     await db.query("COMMIT");
@@ -115,6 +121,8 @@ export async function addSubscription(
         district: found.outcode,
         latitude: found.latitude,
         longitude: found.longitude,
+        country: found.country,
+        floodStatus: "unknown",
       },
     };
   } catch (err) {
@@ -137,7 +145,8 @@ export async function listSubscriptions(
 ): Promise<Subscription[]> {
   const result = await db.query<Subscription>(
     `SELECT id, postcode, label, district,
-            ST_Y(location::geometry) AS latitude, ST_X(location::geometry) AS longitude
+            ST_Y(location::geometry) AS latitude, ST_X(location::geometry) AS longitude,
+            country, flood_status AS "floodStatus"
      FROM subscriptions WHERE user_id = $1 ORDER BY created_at, id`,
     [userId],
   );
