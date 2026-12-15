@@ -31,7 +31,15 @@ export interface CallbackResult {
 
 type Fetch = typeof fetch;
 
+/** Chats that sent a postcode and now owe us a name for it. Outlives one update. */
+export type PendingPostcodes = Map<
+  string,
+  Extract<PostcodeLookup, { status: "found" }>
+>;
+
 interface Deps {
+  /** Shared across updates; each update gets a new BotLogic. */
+  pending?: PendingPostcodes;
   lookup?: (input: string) => Promise<PostcodeLookup>;
   fetchFn?: Fetch;
 }
@@ -39,11 +47,8 @@ interface Deps {
 const CHANNEL = "telegram";
 
 export class BotLogic {
-  /** Chats that sent a postcode and now owe us a label. In memory: fine for a test bot. */
-  private readonly pending = new Map<
-    string,
-    Extract<PostcodeLookup, { status: "found" }>
-  >();
+  /** In memory: fine for a test bot (a restart forgets a half-added postcode). */
+  private readonly pending: PendingPostcodes;
   private readonly lookup: (input: string) => Promise<PostcodeLookup>;
   private readonly fetchFn: Fetch;
 
@@ -51,6 +56,7 @@ export class BotLogic {
     private readonly db: pg.ClientBase,
     deps: Deps = {},
   ) {
+    this.pending = deps.pending ?? new Map();
     this.lookup = deps.lookup ?? ((input) => lookupPostcode(input));
     this.fetchFn = deps.fetchFn ?? fetch;
   }

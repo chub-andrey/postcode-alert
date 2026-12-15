@@ -2,7 +2,7 @@ import { autoRetry } from "@grammyjs/auto-retry";
 import { Bot, type Context, InlineKeyboard } from "grammy";
 import type pg from "pg";
 import { BOT_ABOUT, BOT_COMMANDS, BOT_DESCRIPTION } from "../messages/bot.js";
-import { BotLogic, type Reply } from "./logic.js";
+import { BotLogic, type PendingPostcodes, type Reply } from "./logic.js";
 
 // Translates Telegram updates into BotLogic calls and replies back. No decisions here.
 
@@ -18,11 +18,13 @@ export function createTelegramBot(options: TelegramBotOptions): Bot {
   // Retries 429 (flood control), 5xx and dropped connections; gives up on other 4xx.
   bot.api.config.use(autoRetry({ maxRetryAttempts: 3, maxDelaySeconds: 60 }));
 
+  const pending: PendingPostcodes = new Map();
+
   /** Each update gets its own database connection, so transactions never interleave. */
   async function withLogic<T>(fn: (logic: BotLogic) => Promise<T>): Promise<T> {
     const client = await options.pool.connect();
     try {
-      return await fn(new BotLogic(client));
+      return await fn(new BotLogic(client, { pending }));
     } finally {
       client.release();
     }

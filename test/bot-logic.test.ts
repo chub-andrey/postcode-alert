@@ -9,7 +9,7 @@ import {
   it,
   vi,
 } from "vitest";
-import { BotLogic } from "../src/bot/logic.js";
+import { BotLogic, type PendingPostcodes } from "../src/bot/logic.js";
 import type { PostcodeLookup } from "../src/postcodes-io.js";
 import { freshTestDb } from "./helpers/test-db.js";
 
@@ -83,6 +83,19 @@ describe("BotLogic", () => {
     expect((await logic.list("1")).text).toBe(
       "Your postcodes:\n• Home — SW1A 1AA: flood warning area",
     );
+  });
+
+  it("remembers the postcode between updates, each handled by a new BotLogic", async () => {
+    // As in the running bot: one shared memory, a fresh BotLogic per Telegram update.
+    const pending: PendingPostcodes = new Map();
+    const update = () => new BotLogic(db, { pending, lookup, fetchFn: fakeEa });
+    await update().start("1");
+    await update().text("1", "SY10 8PG");
+
+    const { reply, added } = await update().text("1", "Home");
+
+    expect(added).toBe(true);
+    expect(reply.text).toMatch(/^✅ Added: Home — SY10 8PG/);
   });
 
   it("explains postcodes it cannot add", async () => {
