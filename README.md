@@ -51,7 +51,7 @@ Postcodes that show each case (checked on 15 December 2026; live warnings change
 
 ### Poll flood warnings
 
-`npm run poll` fetches Environment Agency flood warnings every 5 minutes and keeps the `events` table current (`npm run poll -- --once` for a single run). It prints what would be announced; nothing is sent yet.
+`npm run poll` fetches Environment Agency flood warnings every 5 minutes, keeps the `events` table current and works out which subscribers to tell (`npm run poll -- --once` for a single run). There is no real channel yet, so the messages are printed instead of sent. Message texts live in `src/messages/flood.ts`.
 
 Other checks: `npm run lint`, `npm run typecheck`, `npm run format:check`. Stop the database with `npm run db:down`.
 
