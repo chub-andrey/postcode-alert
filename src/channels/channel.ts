@@ -5,3 +5,11 @@ export interface Channel {
   /** Sends one message. Throws if it was not delivered, so it is retried later. */
   send(channelUserId: string, text: string): Promise<void>;
 }
+
+/** Thrown by a channel when this person can no longer be reached (blocked us, left). */
+export class RecipientGoneError extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = "RecipientGoneError";
+  }
+}

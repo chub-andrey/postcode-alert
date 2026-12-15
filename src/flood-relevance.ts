@@ -184,3 +184,29 @@ export async function ensureFloodArea(
   if (!area) throw new Error(`EA does not know flood area ${id}`);
   await saveFloodArea(db, area, await fetchFloodAreaPolygon(id, fetchFn));
 }
+
+/** Checks again every subscription whose flood status is still unknown (EA was down). */
+export async function recheckUnknownFloodStatus(
+  db: pg.ClientBase,
+  fetchFn: Fetch = fetch,
+): Promise<void> {
+  const unknown = await db.query<{ id: string }>(
+    "SELECT id FROM subscriptions WHERE flood_status = 'unknown' ORDER BY id",
+  );
+  for (const { id } of unknown.rows) await checkFloodRelevance(db, id, fetchFn);
+}
+
+/** Names of the flood areas of this kind within the buffer of a subscription, nearest first. */
+export async function floodAreaNamesNear(
+  db: pg.ClientBase,
+  subscriptionId: string,
+  kind: FloodAreaKind,
+): Promise<string[]> {
+  const rows = await db.query<{ label: string }>(
+    `SELECT fa.label FROM flood_areas fa JOIN subscriptions s ON s.id = $1
+     WHERE fa.kind = $2 AND ST_DWithin(fa.geometry, s.location, $3)
+     ORDER BY ST_Distance(fa.geometry, s.location), fa.id`,
+    [subscriptionId, kind, FLOOD_BUFFER_METRES],
+  );
+  return rows.rows.map((r) => r.label);
+}

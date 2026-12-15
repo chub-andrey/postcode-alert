@@ -53,10 +53,11 @@ export async function findOrCreateUser(
   channel: Channel,
   channelUserId: string,
 ): Promise<User> {
-  // The no-op update makes RETURNING give back the existing row on conflict.
+  // On conflict the update makes RETURNING give back the existing row; hearing from
+  // the person also means they can be reached again.
   const result = await db.query<User>(
     `INSERT INTO users (channel, channel_user_id) VALUES ($1, $2)
-     ON CONFLICT (channel, channel_user_id) DO UPDATE SET channel = EXCLUDED.channel
+     ON CONFLICT (channel, channel_user_id) DO UPDATE SET blocked_at = NULL
      RETURNING id, channel, channel_user_id AS "channelUserId", language`,
     [channel, channelUserId],
   );

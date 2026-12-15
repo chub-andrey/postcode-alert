@@ -1,7 +1,7 @@
 // Every user-facing flood text lives here, so it can be reviewed and translated in one place.
-// Rules (SPEC MVP item 3): facts come only from the EA message; advice and phone numbers are
-// our fixed texts per level; the EA text is never reworded; every alert credits the source.
-// The advice below is a draft to be checked against GOV.UK guidance before launch.
+// Rules (SPEC MVP item 3): facts come only from the EA message, shown in full and never
+// reworded; phone numbers and links are our fixed texts; every alert credits the source.
+// Our own per-level advice is planned (SPEC, out of MVP), once checked against GOV.UK.
 
 export type FloodSeverity =
   "severe_flood_warning" | "flood_warning" | "flood_alert";
@@ -24,29 +24,14 @@ const ICONS: Record<FloodSeverity, string> = {
   flood_alert: "⚠️",
 };
 
-const ADVICE: Record<FloodSeverity, string[]> = {
-  flood_alert: [
-    "Avoid walking, cycling or driving through flood water",
-    "Be ready to act if this becomes a Flood Warning",
-  ],
-  flood_warning: [
-    "Act now: move people, pets and valuables upstairs",
-    "Turn off gas, water and electricity if it is safe to",
-    "Never walk, cycle or drive through flood water",
-  ],
-  severe_flood_warning: [
-    "Danger to life: follow advice from the emergency services",
-    "Be ready to leave your home; call 999 if you are in danger",
-    "Never walk, cycle or drive through flood water",
-  ],
-};
-
 const FLOODLINE = "Floodline 0345 988 1188";
 const HELP_URL = "https://www.gov.uk/help-during-flood";
 const AREA_URL = "https://check-for-flooding.service.gov.uk/target-area/";
 const SOURCE = "Source: Environment Agency";
-/** EA messages can be long; show the opening lines and keep the rest for "Details". */
-const EA_LINES = 2;
+
+export function floodSeverityName(severity: FloodSeverity): string {
+  return NAMES[severity];
+}
 
 export function isFloodSeverity(value: string): value is FloodSeverity {
   return value in NAMES;
@@ -84,7 +69,7 @@ export function floodMessage(to: Recipient, items: FloodItem[]): string {
 function itemText(item: FloodItem, where: string | null): string {
   const name = NAMES[item.severity];
   const suffix = where ? ` — ${where}` : "";
-  const map = `🗺 Map and official warning: ${AREA_URL}${item.areaId}`;
+  const map = `🗺 Full warning and map: ${AREA_URL}${item.areaId}`;
 
   if (item.ended) {
     return [
@@ -108,12 +93,10 @@ function itemText(item: FloodItem, where: string | null): string {
     .filter(Boolean);
   const lines = [heading, item.areaName, ""];
   if (eaLines.length > 0) {
-    lines.push(...eaLines.slice(0, EA_LINES));
-    if (eaLines.length > EA_LINES)
-      lines.push("[Details: full message from the Environment Agency]");
+    // The whole EA message, as received: the channel splits it on whole lines if needed.
+    lines.push(...eaLines);
     lines.push("");
   }
-  lines.push("What to do:", ...ADVICE[item.severity].map((a) => `• ${a}`), "");
   lines.push(
     `Who to call: ${FLOODLINE}`,
     map,

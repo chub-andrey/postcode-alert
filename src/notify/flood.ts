@@ -1,9 +1,10 @@
 import type pg from "pg";
-import type { Channel } from "../channels/channel.js";
+import { type Channel, RecipientGoneError } from "../channels/channel.js";
 import { ensureFloodArea, FLOOD_BUFFER_METRES } from "../flood-relevance.js";
 import { SOURCE } from "../ingest/ea-flood.js";
 import {
   type FloodItem,
+  type FloodSeverity,
   floodMessage,
   isFloodSeverity,
 } from "../messages/flood.js";
@@ -65,7 +66,7 @@ export async function notifyFloods(
      JOIN flood_areas fa ON fa.id = e.source_id
      JOIN subscriptions s
        ON ST_DWithin(fa.geometry, s.location, $2) AND s.flood_status <> 'unavailable'
-     JOIN users u ON u.id = s.user_id
+     JOIN users u ON u.id = s.user_id AND u.blocked_at IS NULL
      LEFT JOIN LATERAL (
        SELECT d.version, d.severity FROM deliveries d
        WHERE d.event_id = e.id AND d.subscription_id = s.id
@@ -118,6 +119,15 @@ export async function notifyFloods(
     try {
       await channel.send(first.channel_user_id, floodMessage(first, items));
     } catch (err) {
+      if (err instanceof RecipientGoneError) {
+        // They blocked us or left: stop sending to them; the rest of the round goes on.
+        await db.query(
+          "UPDATE users SET blocked_at = now() WHERE channel = $1 AND channel_user_id = $2",
+          [first.channel, first.channel_user_id],
+        );
+        result.failed++;
+        continue;
+      }
       console.warn(
         `Sending to subscription ${first.subscription_id} failed; will retry`,
         err,
@@ -202,4 +212,31 @@ export function inQuietHours(
   return from <= to
     ? current >= from && current < to
     : current >= from || current < to;
+}
+
+export interface ActiveFlood {
+  severity: FloodSeverity;
+  areaName: string;
+}
+
+/** Flood warnings in force now that would be sent to this subscription, most severe first. */
+export async function activeFloodsFor(
+  db: pg.ClientBase,
+  subscriptionId: string,
+): Promise<ActiveFlood[]> {
+  const rows = await db.query<{ severity: string; area_name: string }>(
+    `SELECT e.severity, fa.label AS area_name
+     FROM events e
+     JOIN flood_areas fa ON fa.id = e.source_id
+     JOIN subscriptions s ON s.id = $2 AND ST_DWithin(fa.geometry, s.location, $3)
+     WHERE e.source = $1 AND e.status = 'active'
+     ORDER BY e.severity DESC, fa.label`,
+    [SOURCE, subscriptionId, FLOOD_BUFFER_METRES],
+  );
+  return rows.rows
+    .filter((r) => isFloodSeverity(r.severity))
+    .map((r) => ({
+      severity: r.severity as FloodSeverity,
+      areaName: r.area_name,
+    }));
 }

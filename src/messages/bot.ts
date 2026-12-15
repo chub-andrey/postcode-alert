@@ -1,0 +1,134 @@
+// Every user-facing bot text lives here, so it can be reviewed and translated in one place.
+// Plain text only (no HTML), so a long message can never break on a cut tag.
+
+import type { FloodStatus } from "../subscriptions.js";
+import { type FloodSeverity, floodSeverityName } from "./flood.js";
+
+export const BOT_DESCRIPTION =
+  "Emergency alerts for your UK postcodes. Floods now; power cuts, severe weather and air quality are coming. " +
+  "Add up to 5 postcodes (home, family, work). This bot sends you alerts on its own when something affects them. " +
+  "Test version.";
+
+export const BOT_ABOUT = "Flood alerts for your UK postcodes. Test version.";
+
+export const BOT_COMMANDS = [
+  { command: "list", description: "Your postcodes" },
+  { command: "remove", description: "Stop alerts for one postcode" },
+  { command: "delete", description: "Delete all your data" },
+  { command: "help", description: "How this bot works" },
+];
+
+export const text = {
+  welcome:
+    "Hello! I send alerts about emergencies that affect your postcodes: floods now, more soon.\n\n" +
+    "Send me a postcode to start, e.g. SW1A 1AA.",
+  help:
+    "Send a postcode to add it (up to 5). I'll ask what to call it, e.g. Home or Mum.\n\n" +
+    "/list – your postcodes\n/remove – stop alerts for one postcode\n/delete – delete all your data\n\n" +
+    "I only message you when something affects your postcodes.",
+  askLabel: (postcode: string) =>
+    `${postcode}: found. What should I call it? Send a short name, e.g. Home, Mum or Work.`,
+  cancelled: "OK, cancelled.",
+  invalidPostcode:
+    "That doesn't look like a UK postcode. Try again, e.g. SW1A 1AA.",
+  notFound: (postcode: string) =>
+    `I can't find ${postcode}. Please check it and try again.`,
+  terminated: (postcode: string) =>
+    `${postcode} is no longer in use. Try the current postcode for that address.`,
+  noLocation: (postcode: string) =>
+    `${postcode} exists but has no map location, so I can't check alerts for it.`,
+  lookupFailed:
+    "I couldn't check that postcode just now. Please try again in a minute.",
+  badLabel: "Please send a short name, up to 30 characters, e.g. Home.",
+  duplicatePostcode: (postcode: string) => `You already follow ${postcode}.`,
+  duplicateLabel: (label: string) =>
+    `You already use the name "${label}". Send another name.`,
+  limitReached:
+    "You can follow up to 5 postcodes. Remove one with /remove first.",
+  /** `areas`: names of the flood areas that make this postcode relevant, nearest first. */
+  added: (
+    label: string,
+    postcode: string,
+    flood: FloodStatus,
+    areas: string[] = [],
+    now: { severity: FloodSeverity; areaName: string }[] = [],
+  ) =>
+    [
+      `✅ Added: ${label} — ${postcode}`,
+      "",
+      floodLine(flood, areas),
+      ...rightNow(flood, now),
+    ].join("\n"),
+  noPostcodes:
+    "You don't follow any postcodes yet. Send me one, e.g. SW1A 1AA.",
+  list: (items: { label: string; postcode: string; flood: FloodStatus }[]) =>
+    [
+      "Your postcodes:",
+      ...items.map(
+        (i) => `• ${i.label} — ${i.postcode}: ${floodShort(i.flood)}`,
+      ),
+    ].join("\n"),
+  removePick: "Which postcode should I stop alerts for?",
+  removed: (label: string, postcode: string) =>
+    `Removed ${label} — ${postcode}. No more alerts for it.`,
+  alreadyGone: "That postcode was already removed.",
+  deleteConfirm:
+    "Delete all your data? This removes all your postcodes and alert history, and I'll stop messaging you. It can't be undone.",
+  deleteYes: "Yes, delete everything",
+  deleteNo: "Cancel",
+  deleted:
+    "Done. All your data is deleted. Send /start if you want to use me again.",
+  nothingToDelete:
+    "There's nothing to delete: I don't hold any data about you.",
+};
+
+const PREPARE = "ℹ️ Get ready: https://www.gov.uk/prepare-for-flooding";
+
+function floodLine(flood: FloodStatus, areas: string[]): string {
+  const named = areas.length > 0 ? `: ${areas.join("; ")}` : "";
+  switch (flood) {
+    case "in_warning_area":
+      return `🌊 Floods: homes here can flood. Environment Agency flood warning area${named}.\nYou'll get flood alerts.\n${PREPARE}`;
+    case "in_alert_area":
+      return `🌊 Floods: you're in a wide flood alert area${named}. Nearby land and roads can flood.\nYou'll get flood alerts.\n${PREPARE}`;
+    case "not_in_area":
+      return "🌊 Floods: your area is not in an Environment Agency flood warning area.";
+    case "unavailable":
+      return "🌊 Floods: flood alerts are not available here yet (England only for now).";
+    case "unknown":
+      return "🌊 Floods: I couldn't check flood risk just now. I'll try again shortly.";
+  }
+}
+
+function floodShort(flood: FloodStatus): string {
+  switch (flood) {
+    case "in_warning_area":
+      return "flood warning area";
+    case "in_alert_area":
+      return "flood alert area";
+    case "not_in_area":
+      return "not in a flood area";
+    case "unavailable":
+      return "flood alerts not available here yet";
+    case "unknown":
+      return "flood risk not checked yet";
+  }
+}
+
+/** Says what is in force now, so a quiet card is not mistaken for a missing alert. */
+function rightNow(
+  flood: FloodStatus,
+  now: { severity: FloodSeverity; areaName: string }[],
+): string[] {
+  if (flood !== "in_warning_area" && flood !== "in_alert_area") return [];
+  if (now.length === 0)
+    return ["", "Right now: no flood warnings or alerts in force here."];
+  return [
+    "",
+    ...now.map(
+      (f) =>
+        `Right now: ${floodSeverityName(f.severity)} in force — ${f.areaName}.`,
+    ),
+    "Details in the next message.",
+  ];
+}

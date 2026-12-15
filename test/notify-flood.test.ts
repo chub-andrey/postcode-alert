@@ -9,7 +9,7 @@ import {
   it,
   vi,
 } from "vitest";
-import type { Channel } from "../src/channels/channel.js";
+import { type Channel, RecipientGoneError } from "../src/channels/channel.js";
 import type { NormalisedEvent } from "../src/events.js";
 import { saveFloodArea } from "../src/flood-relevance.js";
 import type { AreaGeometry } from "../src/ingest/ea-flood-areas.js";
@@ -167,15 +167,10 @@ describe("notifyFloods", () => {
         "",
         "Tide levels are expected to be high.",
         "Flooding of property is expected.",
-        "[Details: full message from the Environment Agency]",
-        "",
-        "What to do:",
-        "• Act now: move people, pets and valuables upstairs",
-        "• Turn off gas, water and electricity if it is safe to",
-        "• Never walk, cycle or drive through flood water",
+        "Avoid the riverside.",
         "",
         "Who to call: Floodline 0345 988 1188",
-        "🗺 Map and official warning: https://check-for-flooding.service.gov.uk/target-area/063FWT23WestminC",
+        "🗺 Full warning and map: https://check-for-flooding.service.gov.uk/target-area/063FWT23WestminC",
         "ℹ️ What to do in a flood: https://www.gov.uk/help-during-flood",
         "",
         "Source: Environment Agency",
@@ -319,6 +314,37 @@ describe("notifyFloods", () => {
 
     expect(box.sent).toHaveLength(1);
     expect(box.sent[0]!.text).toContain("Tidal Thames at Westminster");
+  });
+});
+
+describe("notifyFloods with people who left", () => {
+  it("marks a person who blocked the bot and keeps sending to others", async () => {
+    const gone = await subscribe();
+    const stays = await subscribe();
+    await syncEvents(db, "ea_flood", [warning(WARNING_AREA, "flood_warning")]);
+    const sent: string[] = [];
+    const channel: Channel = {
+      name: "test",
+      async send(to) {
+        if (to === gone) throw new RecipientGoneError("blocked");
+        sent.push(to);
+      },
+    };
+
+    await notifyFloods(db, {
+      channels: { telegram: channel },
+      now: NOON,
+      fetchFn: noFetch,
+    });
+
+    expect(sent).toEqual([stays]);
+    const blocked = await db.query(
+      "SELECT 1 FROM users WHERE channel_user_id = $1 AND blocked_at IS NOT NULL",
+      [gone],
+    );
+    expect(blocked.rowCount).toBe(1);
+    // Not tried again on the next run.
+    expect((await notify()).sent).toEqual([]);
   });
 });
 

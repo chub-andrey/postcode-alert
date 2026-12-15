@@ -53,6 +53,14 @@ Postcodes that show each case (checked on 15 December 2026; live warnings change
 
 `npm run poll` fetches Environment Agency flood warnings every 5 minutes, keeps the `events` table current and works out which subscribers to tell (`npm run poll -- --once` for a single run). There is no real channel yet, so the messages are printed instead of sent. Message texts live in `src/messages/flood.ts`.
 
+### Telegram test bot
+
+1. Create a bot for development with [@BotFather](https://t.me/BotFather) (`/newbot`). Keep the launch username for later: a bot's username can never be changed.
+2. Put its token in `.env` as `TELEGRAM_BOT_TOKEN=...`.
+3. `npm run bot`, then open the bot in Telegram and press Start.
+
+The bot sets its own description, about text and command menu on start. It also polls flood warnings every 5 minutes and sends alerts, so do not run `npm run poll` at the same time. Only one copy of the bot may run per token. Bot texts live in `src/messages/bot.ts`.
+
 Other checks: `npm run lint`, `npm run typecheck`, `npm run format:check`. Stop the database with `npm run db:down`.
 
 ## Licence
