@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { checkFloodRelevance } from "../src/flood-relevance.js";
+import { checkFloodRelevance, floodCheckAt } from "../src/flood-relevance.js";
 import type { PostcodeLookup } from "../src/postcodes-io.js";
 import {
   addSubscription,
@@ -145,5 +145,27 @@ describe("checkFloodRelevance", () => {
 
     expect(await checkFloodRelevance(db, id, fetchFn)).toBe("unknown");
     expect(await savedStatus(id)).toBe("unknown");
+  });
+});
+
+describe("floodCheckAt", () => {
+  it("lists nearby flood areas nearest first, with distances from the real outlines", async () => {
+    const check = await floodCheckAt(
+      db,
+      { country: "England", latitude: 51.50101, longitude: -0.141563 },
+      fakeEa(),
+    );
+
+    expect(check.status).toBe("in_area");
+    expect(check.areas.map((a) => [a.id, Math.round(a.metres)])).toEqual([
+      ["063FWT23WestminC", 27],
+      ["063WAT232N", 27],
+      ["063FWT23WestminA", 569],
+      ["063FWT23WestminB", 924],
+      ["063WAT23Central", 1179],
+      ["063FWT23BermH", 1365],
+      ["063WAT232S", 1365],
+      ["064FAG99SElondon", 8828],
+    ]);
   });
 });

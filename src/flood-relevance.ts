@@ -14,54 +14,80 @@ const SEARCH_KM = 1;
 
 type Fetch = typeof fetch;
 
+export interface Place {
+  country: string | null;
+  latitude: number;
+  longitude: number;
+}
+
+export interface NearbyArea {
+  id: string;
+  label: string;
+  /** Distance from the postcode point to the area outline; 0 if inside. */
+  metres: number;
+}
+
+export interface FloodCheck {
+  status: Exclude<FloodStatus, "unknown">;
+  /** EA flood areas around the place, nearest first (empty outside England). */
+  areas: NearbyArea[];
+}
+
+/**
+ * Works out the flood status of a place. Outside England: "unavailable" without asking EA.
+ * Throws if EA fails, so callers can keep "unknown" and retry.
+ */
+export async function floodCheckAt(
+  db: pg.ClientBase,
+  place: Place,
+  fetchFn: Fetch = fetch,
+): Promise<FloodCheck> {
+  if (place.country !== "England") return { status: "unavailable", areas: [] };
+
+  const ids = await cacheAreasNear(
+    db,
+    place.latitude,
+    place.longitude,
+    fetchFn,
+  );
+  const result = await db.query<NearbyArea>(
+    `SELECT id, label,
+            ST_Distance(geometry, ST_MakePoint($2, $3)::geography) AS metres
+     FROM flood_areas WHERE id = ANY ($1) ORDER BY metres, id`,
+    [ids, place.longitude, place.latitude],
+  );
+  const areas = result.rows;
+  const near = areas.some((a) => a.metres <= FLOOD_BUFFER_METRES);
+  return { status: near ? "in_area" : "not_in_area", areas };
+}
+
 /**
  * Works out and saves the flood status of one subscription.
- * Outside England: "unavailable". If EA fails, the status stays "unknown" so it is
- * retried later; adding the postcode never fails because of EA.
+ * If EA fails, the status stays "unknown" so it is retried later;
+ * adding the postcode never fails because of EA.
  */
 export async function checkFloodRelevance(
   db: pg.ClientBase,
   subscriptionId: string,
   fetchFn: Fetch = fetch,
 ): Promise<FloodStatus> {
-  const found = await db.query<{
-    country: string | null;
-    latitude: number;
-    longitude: number;
-  }>(
+  const found = await db.query<Place>(
     `SELECT country, ST_Y(location::geometry) AS latitude, ST_X(location::geometry) AS longitude
      FROM subscriptions WHERE id = $1`,
     [subscriptionId],
   );
-  const sub = found.rows[0];
-  if (!sub) throw new Error(`No subscription ${subscriptionId}`);
+  const place = found.rows[0];
+  if (!place) throw new Error(`No subscription ${subscriptionId}`);
 
   let status: FloodStatus;
-  if (sub.country !== "England") {
-    status = "unavailable";
-  } else {
-    try {
-      const areaIds = await cacheAreasNear(
-        db,
-        sub.latitude,
-        sub.longitude,
-        fetchFn,
-      );
-      const near = await db.query<{ near: boolean }>(
-        `SELECT EXISTS (
-           SELECT 1 FROM flood_areas fa, subscriptions s
-           WHERE s.id = $1 AND fa.id = ANY ($2) AND ST_DWithin(fa.geometry, s.location, $3)
-         ) AS near`,
-        [subscriptionId, areaIds, FLOOD_BUFFER_METRES],
-      );
-      status = near.rows[0]!.near ? "in_area" : "not_in_area";
-    } catch (err) {
-      console.warn(
-        `Flood check for subscription ${subscriptionId} failed; will retry`,
-        err,
-      );
-      return "unknown";
-    }
+  try {
+    status = (await floodCheckAt(db, place, fetchFn)).status;
+  } catch (err) {
+    console.warn(
+      `Flood check for subscription ${subscriptionId} failed; will retry`,
+      err,
+    );
+    return "unknown";
   }
 
   await db.query("UPDATE subscriptions SET flood_status = $2 WHERE id = $1", [

@@ -20,7 +20,8 @@
     "format:check": "prettier --check .",
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
-    "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts"
+    "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts",
+    "try": "tsx --env-file-if-exists=.env src/cli/try.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
