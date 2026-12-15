@@ -1,3 +1,4 @@
+import { readdir } from "node:fs/promises";
 import pg from "pg";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { migrate } from "../src/db/migrate.js";
@@ -75,11 +76,61 @@ it("applies each migration once when two runs start together", async () => {
   try {
     const [first, second] = await Promise.all(clients.map((c) => migrate(c)));
 
-    expect([...first!, ...second!].sort()).toEqual([
-      "001_users_and_subscriptions.sql",
-      "002_case_insensitive_labels.sql",
-    ]);
+    const all = (await readdir(new URL("../migrations/", import.meta.url)))
+      .filter((f) => f.endsWith(".sql"))
+      .sort();
+    expect([...first!, ...second!].sort()).toEqual(all);
   } finally {
     await Promise.all(clients.map((c) => c.end()));
   }
+});
+
+async function createEvent(sourceId: string): Promise<string> {
+  const result = await db.query<{ id: string }>(
+    `INSERT INTO events (source, source_id, type, severity, title, raw)
+     VALUES ('ea_flood', $1, 'flood', 'flood_alert', 'Flood alert', '{}')
+     RETURNING id`,
+    [sourceId],
+  );
+  return result.rows[0]!.id;
+}
+
+it("allows one active event per source item, and a new one after it ends", async () => {
+  const first = await createEvent("011WAFED");
+
+  await expect(createEvent("011WAFED")).rejects.toThrow(/duplicate key/);
+
+  await db.query(
+    "UPDATE events SET status = 'ended', ended_at = now() WHERE id = $1",
+    [first],
+  );
+  await expect(createEvent("011WAFED")).resolves.toBeDefined();
+});
+
+it("records each event version once per subscription and forgets deliveries with the user", async () => {
+  const userId = await createUser("45");
+  await addSubscription(userId, "SW1A 1AA", "Home");
+  const sub = await db.query<{ id: string }>(
+    "SELECT id FROM subscriptions WHERE user_id = $1",
+    [userId],
+  );
+  const subscriptionId = sub.rows[0]!.id;
+  const eventId = await createEvent("063FWT23WestminC");
+  const deliver = (version: number) =>
+    db.query(
+      `INSERT INTO deliveries (event_id, subscription_id, version, channel)
+       VALUES ($1, $2, $3, 'telegram')`,
+      [eventId, subscriptionId, version],
+    );
+
+  await deliver(1);
+  await expect(deliver(1)).rejects.toThrow(/duplicate key/);
+  await deliver(2);
+
+  await db.query("DELETE FROM users WHERE id = $1", [userId]);
+  const left = await db.query(
+    "SELECT 1 FROM deliveries WHERE subscription_id = $1",
+    [subscriptionId],
+  );
+  expect(left.rowCount).toBe(0);
 });
