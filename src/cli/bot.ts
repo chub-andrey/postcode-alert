@@ -1,0 +1,99 @@
+import pg from "pg";
+import { createTelegramBot, setUpProfile } from "../bot/telegram-bot.js";
+import { telegramChannel } from "../channels/telegram.js";
+import { migrate } from "../db/migrate.js";
+import { recheckUnknownFloodStatus } from "../flood-relevance.js";
+import { pollEaFloods } from "../ingest/poll-ea-flood.js";
+import { notifyFloods } from "../notify/flood.js";
+
+// The test bot: answers people in Telegram and, every 5 minutes, polls EA flood warnings
+// and sends what is due. Only one copy may run per bot token (Telegram allows one receiver).
+//   npm run bot
+
+const INTERVAL_MS = 5 * 60 * 1000;
+
+const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
+if (!process.env.DATABASE_URL || !token) {
+  console.error("DATABASE_URL and TELEGRAM_BOT_TOKEN must be set in .env.");
+  process.exit(1);
+}
+
+const pool = new pg.Pool({
+  connectionString: process.env.DATABASE_URL,
+  max: 5,
+});
+{
+  const client = await pool.connect();
+  await migrate(client);
+  client.release();
+}
+
+/** Rounds and alert sends run one at a time, so the same message is never sent twice in parallel. */
+let queue: Promise<void> = Promise.resolve();
+function serially(task: () => Promise<void>): void {
+  queue = queue
+    .then(task)
+    .catch((err: unknown) => console.error("Round crashed:", err));
+}
+
+const bot = createTelegramBot({
+  token,
+  pool,
+  // A new postcode may already be under a warning: send it now, not in 5 minutes.
+  onSubscriptionsChanged: () => serially(sendDue),
+});
+const channels = { telegram: telegramChannel(bot.api) };
+
+async function sendDue(): Promise<void> {
+  const client = await pool.connect();
+  try {
+    const r = await notifyFloods(client, { channels });
+    if (r.sent + r.held + r.failed > 0) {
+      console.log(
+        `${clock()}  Messages: ${r.sent} sent, ${r.held} held for quiet hours, ${r.failed} failed`,
+      );
+    }
+  } finally {
+    client.release();
+  }
+}
+
+async function round(): Promise<void> {
+  const client = await pool.connect();
+  try {
+    const result = await pollEaFloods(client);
+    // Reported every round, working or not: silence must never look like health.
+    console.log(
+      result.ok
+        ? `${clock()}  EA floods: OK, ${result.changes.length} warnings tracked`
+        : `${clock()}  EA floods: FAILED (${result.error})`,
+    );
+    await recheckUnknownFloodStatus(client);
+  } finally {
+    client.release();
+  }
+  await sendDue();
+}
+
+function clock(): string {
+  return new Date().toLocaleTimeString("en-GB", { timeZone: "Europe/London" });
+}
+
+const me = await bot.api.getMe();
+await setUpProfile(bot);
+console.log(`Bot @${me.username} is running. Press Ctrl+C to stop.`);
+
+serially(round);
+const timer = setInterval(() => serially(round), INTERVAL_MS);
+
+async function stop(): Promise<void> {
+  clearInterval(timer);
+  await bot.stop();
+  await queue;
+  await pool.end();
+}
+process.once("SIGINT", () => void stop());
+process.once("SIGTERM", () => void stop());
+
+// Long polling: asks again at once when updates arrived, waits only when there were none.
+await bot.start({ allowed_updates: ["message", "callback_query"] });

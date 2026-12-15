@@ -1,0 +1,185 @@
+import { readFileSync } from "node:fs";
+import type pg from "pg";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import { BotLogic } from "../src/bot/logic.js";
+import type { PostcodeLookup } from "../src/postcodes-io.js";
+import { freshTestDb } from "./helpers/test-db.js";
+
+let db: pg.Client;
+
+beforeAll(async () => {
+  db = await freshTestDb("bot_logic");
+});
+
+afterAll(async () => {
+  await db?.end();
+});
+
+beforeEach(async () => {
+  await db.query("TRUNCATE users, flood_areas CASCADE");
+});
+
+function fixtureText(name: string): string {
+  return readFileSync(
+    new URL(`./fixtures/ea-flood/${name}`, import.meta.url),
+    "utf8",
+  );
+}
+
+/** Fake EA with the real areas and outlines around SW1A 1AA. */
+const fakeEa = vi.fn(async (url: string | URL | Request) => {
+  const path = new URL(url.toString()).pathname;
+  if (path === "/flood-monitoring/id/floodAreas") {
+    return new Response(fixtureText("flood-areas-near-sw1a-1aa.json"));
+  }
+  const polygon = /\/floodAreas\/([^/]+)\/polygon$/.exec(path);
+  if (polygon)
+    return new Response(fixtureText(`flood-area-${polygon[1]}-polygon.json`));
+  throw new Error(`Unexpected request: ${path}`);
+});
+
+/** Fake postcodes.io: SW1A 1AA and a few made-up ones, by first letters. */
+async function lookup(input: string): Promise<PostcodeLookup> {
+  const postcode = input.trim().toUpperCase();
+  if (postcode === "HELLO") return { status: "invalid", input };
+  if (postcode === "ZZ99 1ZZ") return { status: "not_found", postcode };
+  if (postcode === "DOWN") throw new Error("postcodes.io timed out");
+  return {
+    status: "found",
+    postcode,
+    outcode: postcode.split(" ")[0]!,
+    latitude: 51.50101,
+    longitude: -0.141563,
+    country: postcode.startsWith("CF") ? "Wales" : "England",
+    region: null,
+    adminDistrict: null,
+  };
+}
+
+const bot = () => new BotLogic(db, { lookup, fetchFn: fakeEa });
+
+describe("BotLogic", () => {
+  it("adds a postcode in two steps and shows its flood status", async () => {
+    const logic = bot();
+    await logic.start("1");
+
+    expect((await logic.text("1", "sw1a 1aa")).reply.text).toBe(
+      "SW1A 1AA: found. What should I call it? Send a short name, e.g. Home, Mum or Work.",
+    );
+    const { reply, added } = await logic.text("1", "Home");
+
+    expect(added).toBe(true);
+    expect(reply.text).toMatch(
+      /^✅ Added: Home — SW1A 1AA\n\n🌊 Floods: homes here can flood/,
+    );
+    expect((await logic.list("1")).text).toBe(
+      "Your postcodes:\n• Home — SW1A 1AA: flood warning area",
+    );
+  });
+
+  it("explains postcodes it cannot add", async () => {
+    const logic = bot();
+    expect((await logic.text("1", "hello")).reply.text).toMatch(
+      /doesn't look like a UK postcode/,
+    );
+    expect((await logic.text("1", "ZZ99 1ZZ")).reply.text).toMatch(
+      /can't find ZZ99 1ZZ/,
+    );
+    expect((await logic.text("1", "down")).reply.text).toMatch(
+      /couldn't check that postcode/,
+    );
+  });
+
+  it("says flood alerts are England only for now", async () => {
+    const logic = bot();
+    await logic.text("1", "CF10 1EP");
+    expect((await logic.text("1", "Cardiff")).reply.text).toMatch(
+      /not available here yet/,
+    );
+  });
+
+  it("asks again for a bad or repeated name, and refuses a repeated postcode", async () => {
+    const logic = bot();
+    await logic.text("1", "SW1A 1AA");
+    await logic.text("1", "Home");
+    await logic.text("1", "SW1A 2AA");
+
+    expect((await logic.text("1", "home")).reply.text).toMatch(
+      /already use the name "home"/,
+    );
+    expect((await logic.text("1", "x".repeat(31))).reply.text).toMatch(
+      /up to 30 characters/,
+    );
+    expect((await logic.text("1", "Work")).added).toBe(true);
+    await logic.text("1", "SW1A 1AA");
+    expect((await logic.text("1", "Again")).reply.text).toBe(
+      "You already follow SW1A 1AA.",
+    );
+  });
+
+  it("forgets a half-added postcode on /cancel", async () => {
+    const logic = bot();
+    await logic.text("1", "SW1A 1AA");
+    logic.cancel("1");
+    // The next text is read as a postcode again, not as a name.
+    expect((await logic.text("1", "hello")).reply.text).toMatch(
+      /doesn't look like a UK postcode/,
+    );
+  });
+
+  it("removes a postcode by button, and ignores the same button pressed again", async () => {
+    const logic = bot();
+    await logic.text("1", "SW1A 1AA");
+    await logic.text("1", "Home");
+    const { buttons } = await logic.remove("1");
+    const data = buttons![0]![0]!.data;
+
+    expect(await logic.callback("1", data)).toEqual({
+      edit: "Removed Home — SW1A 1AA. No more alerts for it.",
+      subscriptionsChanged: true,
+    });
+    expect((await logic.callback("1", data)).edit).toBe(
+      "That postcode was already removed.",
+    );
+    expect((await logic.list("1")).text).toMatch(/don't follow any postcodes/);
+  });
+
+  it("cannot remove someone else's postcode", async () => {
+    const logic = bot();
+    await logic.text("1", "SW1A 1AA");
+    await logic.text("1", "Home");
+    const data = (await logic.remove("1")).buttons![0]![0]!.data;
+    await logic.start("2");
+
+    expect((await logic.callback("2", data)).edit).toBe(
+      "That postcode was already removed.",
+    );
+    expect((await logic.list("1")).text).toMatch(/Home — SW1A 1AA/);
+  });
+
+  it("deletes all data only after confirmation", async () => {
+    const logic = bot();
+    await logic.text("1", "SW1A 1AA");
+    await logic.text("1", "Home");
+
+    expect((await logic.callback("1", "del:no")).edit).toBe("OK, cancelled.");
+    expect((await logic.callback("1", "del:yes")).edit).toMatch(
+      /^Done. All your data is deleted/,
+    );
+    const users = await db.query(
+      "SELECT 1 FROM users WHERE channel_user_id = '1'",
+    );
+    expect(users.rowCount).toBe(0);
+    expect((await logic.callback("1", "del:yes")).edit).toMatch(
+      /nothing to delete/,
+    );
+  });
+});

@@ -184,3 +184,14 @@ export async function ensureFloodArea(
   if (!area) throw new Error(`EA does not know flood area ${id}`);
   await saveFloodArea(db, area, await fetchFloodAreaPolygon(id, fetchFn));
 }
+
+/** Checks again every subscription whose flood status is still unknown (EA was down). */
+export async function recheckUnknownFloodStatus(
+  db: pg.ClientBase,
+  fetchFn: Fetch = fetch,
+): Promise<void> {
+  const unknown = await db.query<{ id: string }>(
+    "SELECT id FROM subscriptions WHERE flood_status = 'unknown' ORDER BY id",
+  );
+  for (const { id } of unknown.rows) await checkFloodRelevance(db, id, fetchFn);
+}

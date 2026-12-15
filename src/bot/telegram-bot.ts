@@ -1,0 +1,110 @@
+import { autoRetry } from "@grammyjs/auto-retry";
+import { Bot, type Context, InlineKeyboard } from "grammy";
+import type pg from "pg";
+import { BOT_ABOUT, BOT_COMMANDS, BOT_DESCRIPTION } from "../messages/bot.js";
+import { BotLogic, type Reply } from "./logic.js";
+
+// Translates Telegram updates into BotLogic calls and replies back. No decisions here.
+
+export interface TelegramBotOptions {
+  token: string;
+  pool: pg.Pool;
+  /** Called after something changed that may make alerts due (a postcode was added). */
+  onSubscriptionsChanged: () => void;
+}
+
+export function createTelegramBot(options: TelegramBotOptions): Bot {
+  const bot = new Bot(options.token);
+  // Retries 429 (flood control), 5xx and dropped connections; gives up on other 4xx.
+  bot.api.config.use(autoRetry({ maxRetryAttempts: 3, maxDelaySeconds: 60 }));
+
+  /** Each update gets its own database connection, so transactions never interleave. */
+  async function withLogic<T>(fn: (logic: BotLogic) => Promise<T>): Promise<T> {
+    const client = await options.pool.connect();
+    try {
+      return await fn(new BotLogic(client));
+    } finally {
+      client.release();
+    }
+  }
+
+  const chatOf = (ctx: Context) => String(ctx.chat!.id);
+
+  // Private chats only: alerts are personal.
+  bot.use(async (ctx, next) => {
+    if (ctx.chat && ctx.chat.type !== "private") return;
+    await next();
+  });
+
+  bot.command("start", async (ctx) =>
+    send(ctx, await withLogic((l) => l.start(chatOf(ctx)))),
+  );
+  bot.command("help", async (ctx) =>
+    send(ctx, await withLogic(async (l) => l.help())),
+  );
+  bot.command("cancel", async (ctx) =>
+    send(ctx, await withLogic(async (l) => l.cancel(chatOf(ctx)))),
+  );
+  bot.command("list", async (ctx) =>
+    send(ctx, await withLogic((l) => l.list(chatOf(ctx)))),
+  );
+  bot.command("remove", async (ctx) =>
+    send(ctx, await withLogic((l) => l.remove(chatOf(ctx)))),
+  );
+  bot.command("delete", async (ctx) =>
+    send(ctx, await withLogic(async (l) => l.delete())),
+  );
+
+  bot.on("message:text", async (ctx) => {
+    if (ctx.message.text.startsWith("/")) {
+      await send(ctx, await withLogic(async (l) => l.help()));
+      return;
+    }
+    await ctx.replyWithChatAction("typing");
+    const { reply, added } = await withLogic((l) =>
+      l.text(chatOf(ctx), ctx.message.text),
+    );
+    await send(ctx, reply);
+    if (added) options.onSubscriptionsChanged();
+  });
+
+  bot.on("callback_query:data", async (ctx) => {
+    // Always answer, or the button keeps spinning.
+    await ctx.answerCallbackQuery();
+    if (!ctx.chat) return;
+    const result = await withLogic((l) =>
+      l.callback(chatOf(ctx), ctx.callbackQuery.data),
+    );
+    // Replace the message so its buttons cannot be pressed again; a stale press changes nothing.
+    if (result.edit !== null)
+      await ctx.editMessageText(result.edit).catch(() => {});
+    else
+      await ctx
+        .editMessageReplyMarkup({ reply_markup: undefined })
+        .catch(() => {});
+  });
+
+  bot.catch((err) => console.error("Bot update failed:", err.error));
+  return bot;
+}
+
+async function send(ctx: Context, reply: Reply): Promise<void> {
+  const keyboard = reply.buttons
+    ? InlineKeyboard.from(
+        reply.buttons.map((row) =>
+          row.map((b) => InlineKeyboard.text(b.text, b.data)),
+        ),
+      )
+    : undefined;
+  await ctx.reply(reply.text, {
+    link_preview_options: { is_disabled: true },
+    ...(keyboard ? { reply_markup: keyboard } : {}),
+  });
+}
+
+/** Name, about, description and command menu. Safe to repeat on every start. */
+export async function setUpProfile(bot: Bot): Promise<void> {
+  await bot.api.setMyDescription(BOT_DESCRIPTION);
+  await bot.api.setMyShortDescription(BOT_ABOUT);
+  await bot.api.setMyCommands(BOT_COMMANDS);
+}

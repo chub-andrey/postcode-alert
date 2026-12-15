@@ -22,7 +22,8 @@
     "db:down": "docker compose down",
     "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts",
     "try": "tsx --env-file-if-exists=.env src/cli/try.ts",
-    "poll": "tsx --env-file-if-exists=.env src/cli/poll.ts"
+    "poll": "tsx --env-file-if-exists=.env src/cli/poll.ts",
+    "bot": "tsx --env-file-if-exists=.env src/cli/bot.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -37,6 +38,8 @@
     "vitest": "^4.1.11"
   },
   "dependencies": {
+    "@grammyjs/auto-retry": "^2.0.2",
+    "grammy": "^1.48.0",
     "pg": "^8.23.1"
   }
 }
