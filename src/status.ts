@@ -1,0 +1,144 @@
+import type pg from "pg";
+import {
+  SOURCE as AQ_SOURCE,
+  type DaqiBand,
+  daqiBand,
+} from "./ingest/defra-air-quality.js";
+import { SOURCE as FLOOD_SOURCE } from "./ingest/ea-flood.js";
+import { SOURCE as NGED_SOURCE } from "./ingest/nged-power-cuts.js";
+import { type ActiveFlood, activeFloodsFor } from "./notify/flood.js";
+import type { FloodStatus } from "./subscriptions.js";
+import { parseUkLocalTime as ukLocal } from "./time.js";
+
+// What is happening at one postcode right now, for /status. Every part says whether its
+// feed is working, so "no data" never reads as "all clear".
+
+/** A feed that has not succeeded for this long (or is failing now) counts as down. */
+const STALE_MS: Record<string, number> = {
+  [FLOOD_SOURCE]: 20 * 60_000,
+  [NGED_SOURCE]: 20 * 60_000,
+  [AQ_SOURCE]: 3 * 3_600_000,
+};
+const FORECAST_STALE_MS = 48 * 3_600_000;
+
+export interface PowerCutNow {
+  planned: boolean;
+  since: Date | null;
+  plannedEnd: Date | null;
+  homesOff: number | null;
+  etr: Date | null;
+}
+
+export interface AirDayNow {
+  day: "today" | "tomorrow";
+  date: string;
+  index: number;
+  band: DaqiBand;
+}
+
+export interface PostcodeStatus {
+  label: string;
+  postcode: string;
+  floods: { feedOk: boolean; status: FloodStatus; active: ActiveFlood[] };
+  power: { feedOk: boolean; cuts: PowerCutNow[] };
+  air: { feedOk: boolean; days: AirDayNow[] };
+}
+
+/** Null if the subscription does not exist or belongs to someone else. */
+export async function postcodeStatus(
+  db: pg.ClientBase,
+  subscriptionId: string,
+  userId: string,
+  now: Date = new Date(),
+): Promise<PostcodeStatus | null> {
+  const sub = await db.query<{
+    label: string;
+    postcode: string;
+    flood_status: FloodStatus;
+  }>(
+    "SELECT label, postcode, flood_status FROM subscriptions WHERE id = $1 AND user_id = $2",
+    [subscriptionId, userId],
+  );
+  const s = sub.rows[0];
+  if (!s) return null;
+
+  const health = await db.query<{
+    source: string;
+    last_success_at: Date | null;
+    consecutive_failures: number;
+  }>("SELECT source, last_success_at, consecutive_failures FROM feed_health");
+  const ok = (source: string) => {
+    const h = health.rows.find((r) => r.source === source);
+    return (
+      !!h?.last_success_at &&
+      h.consecutive_failures === 0 &&
+      now.getTime() - h.last_success_at.getTime() <= STALE_MS[source]!
+    );
+  };
+
+  const cuts = await db.query<{
+    severity: string;
+    valid_from: Date | null;
+    etr: Date | null;
+    raw: Record<string, string>;
+  }>(
+    `SELECT e.severity, e.valid_from, e.etr, e.raw FROM events e
+     WHERE e.source = $1 AND e.status = 'active' AND $2 = ANY (e.postcodes)
+     ORDER BY e.valid_from`,
+    [NGED_SOURCE, s.postcode],
+  );
+
+  const air = await db.query<{
+    forecast: { date: string; index: number }[];
+    issued_at: Date;
+  }>(
+    `SELECT p.forecast, p.issued_at FROM subscriptions s
+     CROSS JOIN LATERAL (
+       SELECT forecast, issued_at FROM aq_points ORDER BY location <-> s.location LIMIT 1
+     ) p WHERE s.id = $1`,
+    [subscriptionId],
+  );
+  const today = ukDate(now);
+  const tomorrow = ukDate(new Date(now.getTime() + 86_400_000));
+  const point = air.rows[0];
+  const days =
+    point && now.getTime() - point.issued_at.getTime() <= FORECAST_STALE_MS
+      ? point.forecast
+          .filter((d) => d.date === today || d.date === tomorrow)
+          .map((d) => ({
+            ...d,
+            day: d.date === today ? ("today" as const) : ("tomorrow" as const),
+            band: daqiBand(d.index),
+          }))
+      : [];
+
+  return {
+    label: s.label,
+    postcode: s.postcode,
+    floods: {
+      feedOk: ok(FLOOD_SOURCE),
+      status: s.flood_status,
+      active: await activeFloodsFor(db, subscriptionId),
+    },
+    power: {
+      feedOk: ok(NGED_SOURCE),
+      cuts: cuts.rows.map((c) => ({
+        planned: c.severity === "planned",
+        since: c.valid_from,
+        plannedEnd: c.raw.planned_outage_end_date
+          ? ukLocal(c.raw.planned_outage_end_date)
+          : null,
+        homesOff:
+          Number(c.raw.confirmed_off) > 0 ? Number(c.raw.confirmed_off) : null,
+        etr: c.etr,
+      })),
+    },
+    air: { feedOk: ok(AQ_SOURCE) && days.length > 0, days },
+  };
+}
+
+const ukDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" });
+
+function ukDate(when: Date): string {
+  return ukDay.format(when);
+}

@@ -112,7 +112,7 @@ describe("notifyAirQuality", () => {
       {
         to: chat,
         text: [
-          "🌫 High air pollution forecast — Home (SO18 2NL)",
+          "💨 High air pollution forecast — Home (SO18 2NL)",
           "Today, Wednesday 16 December: 4 out of 10 (Moderate)",
           "Tomorrow, Thursday 17 December: 7 out of 10 (High)",
           "",
@@ -209,7 +209,7 @@ describe("the postcode card", () => {
     const { id } = await subscribe();
 
     expect(airCardLine(await airQualityFor(db, id, NOON))).toBe(
-      "🌫 Air quality today: Low (3 out of 10). Forecast for Southampton Airport, 1 km away. I'll tell you if it's forecast High.",
+      "💨 Air quality today: Low (3 out of 10). Forecast for Southampton Airport, 1 km away. I'll tell you if it's forecast High.",
     );
   });
 

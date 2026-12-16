@@ -88,7 +88,7 @@ describe("BotLogic", () => {
         "",
         "Right now: no flood warnings or alerts in force here.",
         "",
-        "🌫 Air quality: no forecast yet. I'll tell you if it's forecast High.",
+        "💨 Air quality: no forecast yet. I'll tell you if it's forecast High.",
       ].join("\n"),
     );
     expect((await logic.list("1")).text).toBe(

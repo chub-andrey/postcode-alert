@@ -53,6 +53,9 @@ export function createTelegramBot(options: TelegramBotOptions): Bot {
   bot.command("remove", async (ctx) =>
     send(ctx, await withLogic((l) => l.remove(chatOf(ctx)))),
   );
+  bot.command("status", async (ctx) =>
+    send(ctx, await withLogic((l) => l.status(chatOf(ctx)))),
+  );
   bot.command("delete", async (ctx) =>
     send(ctx, await withLogic(async (l) => l.delete())),
   );
