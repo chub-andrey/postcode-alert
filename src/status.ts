@@ -40,7 +40,8 @@ export interface PostcodeStatus {
   label: string;
   postcode: string;
   floods: { feedOk: boolean; status: FloodStatus; active: ActiveFlood[] };
-  power: { feedOk: boolean; cuts: PowerCutNow[] };
+  /** dataAsOf: when NGED built the file we last read (its upload_date). */
+  power: { feedOk: boolean; cuts: PowerCutNow[]; dataAsOf: Date | null };
   air: { feedOk: boolean; days: AirDayNow[] };
 }
 
@@ -88,6 +89,13 @@ export async function postcodeStatus(
     [NGED_SOURCE, s.postcode],
   );
 
+  const asOf = await db.query<{ upload: string | null }>(
+    `SELECT max(raw->>'upload_date') AS upload FROM events
+     WHERE source = $1 AND status = 'active'`,
+    [NGED_SOURCE],
+  );
+  const upload = asOf.rows[0]?.upload;
+
   const air = await db.query<{
     forecast: { date: string; index: number }[];
     issued_at: Date;
@@ -132,6 +140,7 @@ export async function postcodeStatus(
           Number(c.raw.confirmed_off) > 0 ? Number(c.raw.confirmed_off) : null,
         etr: c.etr,
       })),
+      dataAsOf: upload ? ukLocal(upload) : null,
     },
     air: { feedOk: ok(AQ_SOURCE) && days.length > 0, days },
   };

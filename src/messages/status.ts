@@ -36,6 +36,11 @@ function floods(f: PostcodeStatus["floods"]): string {
 }
 
 function power(p: PostcodeStatus["power"], now: Date): string {
+  const asOf = p.dataAsOf ? ` NGED data as of ${when(p.dataAsOf, now)}.` : "";
+  return powerText(p, now) + asOf;
+}
+
+function powerText(p: PostcodeStatus["power"], now: Date): string {
   if (!p.feedOk)
     return "no data right now (National Grid Electricity Distribution not responding).";
   if (p.cuts.length === 0) {
@@ -51,7 +56,9 @@ function power(p: PostcodeStatus["power"], now: Date): string {
         return `planned power cut${end}${homes}.`;
       }
       const since = c.since ? ` since ${when(c.since, now)}` : "";
-      const back = c.etr ? when(c.etr, now) : "not known yet";
+      const back = c.etr
+        ? `${when(c.etr, now)}${c.etr.getTime() < now.getTime() ? " (overdue)" : ""}`
+        : "not known yet";
       return `power cut${since}${homes}. Expected back: ${back}.`;
     })
     .join(" ");

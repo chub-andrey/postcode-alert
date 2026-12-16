@@ -92,10 +92,24 @@ describe("/status summary", () => {
       [
         "📍 Mum — B37 7JL, now",
         "🌊 Floods: no warnings in force.",
-        "⚡ Power: power cut since 09:10 yesterday, 1 home off. Expected back: not known yet.",
+        "⚡ Power: power cut since 09:10 yesterday, 1 home off. Expected back: not known yet. NGED data as of 13:31 today.",
         "💨 Air quality: Low today (3 out of 10), Low tomorrow (3 out of 10).",
       ].join("\n"),
     );
+  });
+
+  it("marks a restoration time that has passed as overdue", async () => {
+    await syncEvents(db, "nged", [
+      normalisePowerCut({ ...FAULT, etr: "2026-12-16T13:00:00" }),
+    ]);
+    const { userId, ids } = await subscribe();
+
+    const text = statusMessage(
+      (await postcodeStatus(db, ids[0]!, userId, NOW))!,
+      NOW,
+    );
+
+    expect(text).toContain("Expected back: 13:00 today (overdue).");
   });
 
   it("says when a feed is not working instead of 'all clear'", async () => {
