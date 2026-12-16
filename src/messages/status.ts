@@ -17,6 +17,8 @@ export function statusMessage(s: PostcodeStatus, now: Date): string {
     `🌊 Floods: ${floods(s.floods)}`,
     `⚡ Power: ${power(s.power, now)}`,
     `💨 Air pollution: ${air(s.air)}`,
+    "",
+    ...freshness(s, now),
   ].join("\n");
 }
 
@@ -36,8 +38,7 @@ function floods(f: PostcodeStatus["floods"]): string {
 }
 
 function power(p: PostcodeStatus["power"], now: Date): string {
-  const asOf = p.dataAsOf ? ` NGED data as of ${when(p.dataAsOf, now)}.` : "";
-  return powerText(p, now) + asOf;
+  return powerText(p, now);
 }
 
 function powerText(p: PostcodeStatus["power"], now: Date): string {
@@ -73,4 +74,36 @@ function air(a: PostcodeStatus["air"]): string {
     )
     .join(", ")
     .concat(".");
+}
+
+/** When each source was last updated and when it should be next, so people can judge it. */
+function freshness(s: PostcodeStatus, now: Date): string[] {
+  const t = (d: Date | null) => (d ? when(d, now) : "not yet");
+  const nged = s.power.dataAsOf
+    ? ` (NGED file ${clockOnly(s.power.dataAsOf, now)})`
+    : "";
+  const updated = [
+    `floods ${clockOnly(s.freshness.floodsCheckedAt, now)}`,
+    `power ${clockOnly(s.freshness.powerCheckedAt, now)}${nged}`,
+    `air pollution forecast ${t(s.air.issuedAt)}`,
+  ];
+  const next = [
+    s.freshness.nextCheckAt
+      ? `floods and power about ${clockOnly(s.freshness.nextCheckAt, now)}`
+      : null,
+    s.freshness.nextForecastAt
+      ? `air pollution forecast about ${t(s.freshness.nextForecastAt)}`
+      : null,
+  ].filter((x): x is string => x !== null);
+  return [
+    `🕒 Updated: ${updated.join(", ")}.`,
+    ...(next.length > 0 ? [`Next update: ${next.join(", ")}.`] : []),
+  ];
+}
+
+/** Just "15:13" for today, otherwise the full "15:13 yesterday" form. */
+function clockOnly(d: Date | null, now: Date): string {
+  if (!d) return "not yet";
+  const full = when(d, now);
+  return full.endsWith(" today") ? full.slice(0, -" today".length) : full;
 }
