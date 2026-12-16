@@ -44,7 +44,7 @@ describe("network areas", () => {
     expect(await operatorAt(-4.2247, 57.4778)).toBe("SSEN"); // Inverness
     expect(await operatorAt(-1.5491, 53.8008)).toBe("NPG"); // Leeds
     expect(await operatorAt(-2.2426, 53.4808)).toBe("ENWL"); // Manchester
-    expect(await operatorAt(-3.0546, 52.859)).toBe("SPEN"); // Oswestry (SY10)
+    expect(await operatorAt(-2.8916, 53.1934)).toBe("SPEN"); // Chester
     expect(await operatorAt(-5.93, 54.597)).toBeNull(); // Belfast
   });
 

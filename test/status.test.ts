@@ -169,9 +169,9 @@ describe("/status summary", () => {
       "⚡ Power: no power cuts reported.\n🕒 Updated 13:57 (NGED file 13:31)",
     );
 
-    // Oswestry (SY10) is SP Energy Networks', whose power cuts we do not read yet.
+    // Chester is SP Energy Networks', whose power cuts we do not read yet.
     await db.query(
-      "UPDATE subscriptions SET location = ST_MakePoint(-3.0546, 52.859)::geography",
+      "UPDATE subscriptions SET location = ST_MakePoint(-2.8916, 53.1934)::geography",
     );
     expect(await status()).toContain(
       "\n\n⚡ Power cuts: not covered in your area yet.\n\n💨",
