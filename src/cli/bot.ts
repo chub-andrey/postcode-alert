@@ -11,13 +11,20 @@ import { pollNgedPowerCuts } from "../ingest/poll-nged.js";
 import { pollNpgPowerCuts } from "../ingest/poll-npg.js";
 import { pollSsenPowerCuts } from "../ingest/poll-ssen.js";
 import { pollUkpnPowerCuts } from "../ingest/poll-ukpn.js";
+import {
+  newMetOfficePollState,
+  pollMetOfficeWarnings,
+} from "../ingest/poll-met-office.js";
+import { SOURCE as WEATHER_SOURCE } from "../ingest/met-office-warnings.js";
+import { notifyWeather } from "../notify/weather.js";
+import { WEATHER_POLL_MS } from "../status.js";
 import { notifyAirQuality } from "../notify/air-quality.js";
 import { notifyFloods } from "../notify/flood.js";
 import { notifyPowerCuts } from "../notify/power.js";
 
-// The test bot: answers people in Telegram, polls EA flood warnings and NGED, UKPN, SSEN and Northern Powergrid power cuts every
-// 5 minutes and
-// the DEFRA air quality forecast every hour, and sends what is due.
+// The test bot: answers people in Telegram, polls EA flood warnings and NGED, UKPN, SSEN and
+// Northern Powergrid power cuts every 5 minutes, Met Office warnings every 2 minutes and the
+// DEFRA air quality forecast every hour, and sends what is due.
 // Only one copy may run per bot token (Telegram allows one receiver).
 //   npm run bot
 
@@ -26,6 +33,12 @@ const AIR_INTERVAL_MS = 60 * 60 * 1000;
 let lastAirFetch = 0;
 
 const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
+const metOfficeKey = process.env.METOFFICE_NSWWS_API_KEY?.trim();
+const weatherState = newMetOfficePollState();
+/** The last Met Office poll, reported in each 5-minute round. */
+let weatherReport = metOfficeKey
+  ? "not polled yet"
+  : "no key (METOFFICE_NSWWS_API_KEY), not polled";
 if (!process.env.DATABASE_URL || !token) {
   console.error("DATABASE_URL and TELEGRAM_BOT_TOKEN must be set in .env.");
   process.exit(1);
@@ -65,6 +78,7 @@ async function sendDue(): Promise<void> {
       ["Flood messages", await notifyFloods(client, { channels })],
       ["Air quality messages", await notifyAirQuality(client, { channels })],
       ["Power cut messages", await notifyPowerCuts(client, { channels })],
+      ["Weather messages", await notifyWeather(client, { channels })],
     ] as const) {
       if (r.sent + r.held + r.failed > 0) {
         console.log(
@@ -100,6 +114,7 @@ async function round(): Promise<void> {
           : `${clock()}  ${name} power cuts: FAILED (${power.error})`,
       );
     }
+    console.log(`${clock()}  Met Office warnings: ${weatherReport}`);
     await recheckUnknownFloodStatus(client);
     await fillMissingPlaces(client);
     // The forecast is issued once a day: once an hour is plenty.
@@ -118,6 +133,32 @@ async function round(): Promise<void> {
   await sendDue();
 }
 
+/** Met Office warnings: polled more often than the rest, to send them within minutes. */
+async function weatherRound(): Promise<void> {
+  if (!metOfficeKey) return;
+  const client = await pool.connect();
+  try {
+    const result = await pollMetOfficeWarnings(
+      client,
+      metOfficeKey,
+      weatherState,
+    );
+    if (result.ok) {
+      const active = await client.query<{ n: number }>(
+        "SELECT count(*)::int AS n FROM events WHERE source = $1 AND status = 'active'",
+        [WEATHER_SOURCE],
+      );
+      weatherReport = `OK, ${active.rows[0]!.n} warnings in force or coming`;
+    } else {
+      weatherReport = `FAILED (${result.error})`;
+      console.log(`${clock()}  Met Office warnings: ${weatherReport}`);
+    }
+  } finally {
+    client.release();
+  }
+  await sendDue();
+}
+
 function clock(): string {
   return new Date().toLocaleTimeString("en-GB", { timeZone: "Europe/London" });
 }
@@ -126,11 +167,14 @@ const me = await bot.api.getMe();
 await setUpProfile(bot);
 console.log(`Bot @${me.username} is running. Press Ctrl+C to stop.`);
 
+serially(weatherRound);
 serially(round);
 const timer = setInterval(() => serially(round), INTERVAL_MS);
+const weatherTimer = setInterval(() => serially(weatherRound), WEATHER_POLL_MS);
 
 async function stop(): Promise<void> {
   clearInterval(timer);
+  clearInterval(weatherTimer);
   await bot.stop();
   await queue;
   await pool.end();

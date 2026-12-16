@@ -5,11 +5,13 @@ import type { FloodStatus } from "../subscriptions.js";
 import { type FloodSeverity, floodSeverityName } from "./flood.js";
 
 export const BOT_DESCRIPTION =
-  "Emergency alerts for your UK postcodes. Floods now; power cuts, severe weather and air quality are coming. " +
+  "Emergency alerts for your UK postcodes: floods, power cuts, Met Office weather warnings and air pollution. " +
   "Add up to 5 postcodes (home, family, work). This bot sends you alerts on its own when something affects them. " +
+  "Alerts can arrive a few minutes after the official sources publish them. " +
   "Test version.";
 
-export const BOT_ABOUT = "Flood alerts for your UK postcodes. Test version.";
+export const BOT_ABOUT =
+  "Floods, power cuts, weather warnings and air pollution for your UK postcodes. Test version.";
 
 export const BOT_COMMANDS = [
   { command: "status", description: "What's happening at your postcodes now" },

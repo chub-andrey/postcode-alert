@@ -10,6 +10,7 @@ export const MISSED_FETCHES_TO_END = 3;
 export type ChangeKind =
   | "new" // first seen: tell people
   | "level_changed" // severity went up or down: tell people
+  | "revised" // the source issued a new version (same level): tell people
   | "ended" // the source said so, or it was missing too long: tell people
   | "text_only" // wording changed, same level: store, do not tell
   | "unchanged";
@@ -30,6 +31,15 @@ interface ActiveRow {
   title: string;
   version: number;
   missed_fetches: number;
+  revision: string | null;
+}
+
+export interface SyncOptions {
+  /**
+   * Successful fetches in a row without an event before it counts as ended. 1 for a
+   * source whose list is complete and authoritative (Met Office: only fetched on change).
+   */
+  missedToEnd?: number;
 }
 
 /**
@@ -40,10 +50,16 @@ export async function syncEvents(
   db: pg.ClientBase,
   source: string,
   fetched: NormalisedEvent[],
+  options: SyncOptions = {},
 ): Promise<Change[]> {
   await db.query("BEGIN");
   try {
-    const changes = await applyFetch(db, source, fetched);
+    const changes = await applyFetch(
+      db,
+      source,
+      fetched,
+      options.missedToEnd ?? MISSED_FETCHES_TO_END,
+    );
     await db.query("COMMIT");
     return changes;
   } catch (err) {
@@ -56,9 +72,10 @@ async function applyFetch(
   db: pg.ClientBase,
   source: string,
   fetched: NormalisedEvent[],
+  missedToEnd: number,
 ): Promise<Change[]> {
   const rows = await db.query<ActiveRow>(
-    `SELECT id, source_id, severity, details, title, version, missed_fetches
+    `SELECT id, source_id, severity, details, title, version, missed_fetches, revision
      FROM events WHERE source = $1 AND status = 'active' FOR UPDATE`,
     [source],
   );
@@ -82,8 +99,10 @@ async function applyFetch(
     if (!row) {
       const inserted = await db.query<{ id: string }>(
         `INSERT INTO events (source, source_id, type, severity, title, details, valid_from, raw,
-                             postcodes, etr, cause, homes_off, valid_to)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
+                             postcodes, etr, cause, homes_off, valid_to, revision, geometry)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
+                 ST_GeomFromGeoJSON($15)::geography)
+         RETURNING id`,
         [
           source,
           event.sourceId,
@@ -98,6 +117,8 @@ async function applyFetch(
           event.cause ?? null,
           event.homesOff ?? null,
           event.validTo ?? null,
+          event.revision ?? null,
+          geoJson(event),
         ],
       );
       changes.push({
@@ -110,13 +131,16 @@ async function applyFetch(
     }
 
     const levelChanged = row.severity !== event.severity;
+    const revised = event.revision != null && row.revision !== event.revision;
     const textChanged =
       row.details !== event.details || row.title !== event.title;
-    const version = levelChanged ? row.version + 1 : row.version;
+    const version = levelChanged || revised ? row.version + 1 : row.version;
     await db.query(
       `UPDATE events SET severity = $2, title = $3, details = $4, valid_from = $5, raw = $6,
          version = $7, last_seen_at = now(), missed_fetches = 0,
-         postcodes = $8, etr = $9, cause = $10, homes_off = $11, valid_to = $12
+         postcodes = $8, etr = $9, cause = $10, homes_off = $11, valid_to = $12,
+         revision = $13,
+         geometry = COALESCE(ST_GeomFromGeoJSON($14)::geography, geometry)
        WHERE id = $1`,
       [
         row.id,
@@ -131,20 +155,24 @@ async function applyFetch(
         event.cause ?? null,
         event.homesOff ?? null,
         event.validTo ?? null,
+        event.revision ?? row.revision,
+        geoJson(event),
       ],
     );
     const kind: ChangeKind = levelChanged
       ? "level_changed"
-      : textChanged
-        ? "text_only"
-        : "unchanged";
+      : revised
+        ? "revised"
+        : textChanged
+          ? "text_only"
+          : "unchanged";
     changes.push({ eventId: row.id, sourceId: row.source_id, kind, version });
   }
 
   // Active events missing from this fetch: count, and end them only after several in a row.
   for (const row of active.values()) {
     if (seen.has(row.source_id)) continue;
-    if (row.missed_fetches + 1 >= MISSED_FETCHES_TO_END) {
+    if (row.missed_fetches + 1 >= missedToEnd) {
       changes.push(await endEvent(db, row, null));
     } else {
       await db.query(
@@ -180,4 +208,10 @@ async function endEvent(
     ],
   );
   return { eventId: row.id, sourceId: row.source_id, kind: "ended", version };
+}
+
+function geoJson(event: NormalisedEvent): string | null {
+  return event.geometry === undefined || event.geometry === null
+    ? null
+    : JSON.stringify(event.geometry);
 }
