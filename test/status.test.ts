@@ -54,7 +54,7 @@ beforeEach(async () => {
   await syncEvents(db, "nged", [normalisePowerCut(FAULT)]);
   // The feeds last worked a few minutes before "now".
   await db.query("TRUNCATE feed_health");
-  for (const source of ["ea_flood", "nged", "ukpn", "defra_aq"])
+  for (const source of ["ea_flood", "nged", "ukpn", "ssen", "defra_aq"])
     await recordSuccess(db, source);
   await db.query("UPDATE feed_health SET last_success_at = $1", [
     new Date(NOW.getTime() - 3 * 60_000),
@@ -135,16 +135,17 @@ describe("/status summary", () => {
       "🌊 Floods: no data right now (Environment Agency not responding).",
     );
     expect(text).toContain(
-      "⚡ Power: no power cuts reported. National Grid Electricity Distribution not responding right now. (Covered so far: Midlands, South West, South Wales, London, South East, East of England.)",
+      "⚡ Power: no power cuts reported. National Grid Electricity Distribution not responding right now. (Covered so far: Midlands, South West, South Wales, London, South East, East of England, North of Scotland, central Southern England.)",
     );
 
     await recordFailure(db, "ukpn", new Error("HTTP 503"));
+    await recordFailure(db, "ssen", new Error("HTTP 503"));
     const allDown = statusMessage(
       (await postcodeStatus(db, ids[0]!, userId, NOW))!,
       NOW,
     );
     expect(allDown).toContain(
-      "⚡ Power: no data right now (National Grid Electricity Distribution and UK Power Networks not responding).",
+      "⚡ Power: no data right now (National Grid Electricity Distribution, UK Power Networks and Scottish and Southern Electricity Networks not responding).",
     );
   });
 
@@ -160,7 +161,7 @@ describe("/status summary", () => {
       "🌊 Floods: not available here yet (England only for now).",
     );
     expect(text).toContain(
-      "⚡ Power: no power cuts reported. (Covered so far: Midlands, South West, South Wales, London, South East, East of England.)",
+      "⚡ Power: no power cuts reported. (Covered so far: Midlands, South West, South Wales, London, South East, East of England, North of Scotland, central Southern England.)",
     );
   });
 });

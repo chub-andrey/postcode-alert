@@ -31,3 +31,12 @@ saved about 15:50 UTC. The export has no 100-record limit, unlike the October `r
 13 "Multiple" groups whose incidents are also listed on their own. Postcodes come without
 spaces, separated by ";". Times have no offset (UK local), some with milliseconds.
 UKPN omits cuts affecting five homes or fewer, and often gives 0 homes for live faults.
+
+## SSEN, 16 December 2026
+
+`ssen-getallfaults-2026-12-16.json`: `GET https://external.distribution.prd.ssen.co.uk/opendataportal-prd/v4/api/getallfaults`,
+saved 16:08 UTC. 24 faults: 12 LV and 6 HV faults, 6 planned supply interruptions (type
+"PSI", with the planned start in `loggedAtUtc` and the planned end in
+`estimatedRestorationTimeUtc`). Full postcodes in `affectedAreas`. Times are UTC. Job status
+codes (I, P, FI, OR, IN) are undocumented. A response at 15:45 the same day had a fault with
+`mergedTo: "Closed by manual merge"`. The old `api.sse.com` address no longer answers.
