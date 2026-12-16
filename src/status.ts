@@ -7,7 +7,7 @@ import {
 import { SOURCE as FLOOD_SOURCE } from "./ingest/ea-flood.js";
 import { SOURCE as NGED_SOURCE } from "./ingest/nged-power-cuts.js";
 import { networkOperatorFor } from "./network-areas.js";
-import { POWER_OPERATORS } from "./power-operators.js";
+import { OTHER_OPERATORS, POWER_OPERATORS } from "./power-operators.js";
 import type { RadioTip } from "./radio/radio.js";
 import { radioForSubscription } from "./radio/subscription-radio.js";
 import { type ActiveFlood, activeFloodsFor } from "./notify/flood.js";
@@ -56,10 +56,12 @@ export interface PostcodeStatus {
   /**
    * feed: the operator that serves this postcode and whether its feed works now; null
    * where we do not read that operator's power cuts (yet).
+   * operator: who runs the network here and their power cut page, if we know.
    * dataAsOf: when NGED built the file we last read (its upload_date), for NGED postcodes.
    */
   power: {
     feed: { name: string; ok: boolean } | null;
+    operator: { name: string; mapUrl: string } | null;
     cuts: PowerCutNow[];
     dataAsOf: Date | null;
   };
@@ -86,8 +88,9 @@ export async function postcodeStatus(
     label: string;
     postcode: string;
     flood_status: FloodStatus;
+    country: string | null;
   }>(
-    "SELECT label, postcode, flood_status FROM subscriptions WHERE id = $1 AND user_id = $2",
+    "SELECT label, postcode, flood_status, country FROM subscriptions WHERE id = $1 AND user_id = $2",
     [subscriptionId, userId],
   );
   const s = sub.rows[0];
@@ -118,8 +121,13 @@ export async function postcodeStatus(
     );
   };
 
-  const network = await networkOperatorFor(db, subscriptionId);
+  const network =
+    s.country === "Northern Ireland"
+      ? "NIE"
+      : await networkOperatorFor(db, subscriptionId);
   const operator = POWER_OPERATORS.find((o) => o.network === network) ?? null;
+  const anyOperator =
+    operator ?? OTHER_OPERATORS.find((o) => o.network === network) ?? null;
 
   const cuts = await db.query<{
     severity: string;
@@ -175,6 +183,9 @@ export async function postcodeStatus(
     },
     power: {
       feed: operator ? { name: operator.name, ok: ok(operator.source) } : null,
+      operator: anyOperator
+        ? { name: anyOperator.name, mapUrl: anyOperator.mapUrl }
+        : null,
       cuts: cuts.rows.map((c) => ({
         planned: c.severity === "planned",
         since: c.valid_from,

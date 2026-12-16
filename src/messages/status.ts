@@ -24,9 +24,14 @@ export function statusMessage(s: PostcodeStatus, now: Date): string {
       updated(f.floodsCheckedAt, "", f.nextCheckAt, now),
     ],
     !s.power.feed && s.power.cuts.length === 0
-      ? "⚡ Power cuts: not covered in your area yet."
+      ? [
+          "⚡ Power cuts: not covered in your area yet.",
+          ...operatorLine(s.power.operator),
+          "Power cut? Call 105 (free).",
+        ]
       : [
           `⚡ Power: ${power(s.power, now)}`,
+          ...operatorLine(s.power.operator),
           updated(f.powerCheckedAt, nged, f.nextCheckAt, now),
         ],
     [
@@ -40,6 +45,11 @@ export function statusMessage(s: PostcodeStatus, now: Date): string {
   ]
     .map((section) => (Array.isArray(section) ? section.join("\n") : section))
     .join("\n\n");
+}
+
+/** The network operator here and its power cut page, if we know it. */
+function operatorLine(o: PostcodeStatus["power"]["operator"]): string[] {
+  return o ? [`🗺 Your network operator: ${o.name}, ${o.mapUrl}`] : [];
 }
 
 /** "🕒 Updated 13:57 (NGED file 13:31) · next about 14:02" under a section. */

@@ -103,6 +103,7 @@ describe("/status summary", () => {
         "🕒 Updated 13:57 · next about 14:02",
         "",
         "⚡ Power: power cut since 09:10 yesterday, 1 home off. Expected back: not known yet.",
+        "🗺 Your network operator: National Grid Electricity Distribution, https://powercuts.nationalgrid.co.uk/",
         "🕒 Updated 13:57 (NGED file 13:31) · next about 14:02",
         "",
         "💨 Air pollution: Low today (2 out of 10), Low tomorrow (2 out of 10).",
@@ -166,7 +167,7 @@ describe("/status summary", () => {
       "🌊 Floods: not available here yet (England only for now).",
     );
     expect(await status()).toContain(
-      "⚡ Power: no power cuts reported.\n🕒 Updated 13:57 (NGED file 13:31)",
+      "⚡ Power: no power cuts reported.\n🗺 Your network operator: National Grid Electricity Distribution, https://powercuts.nationalgrid.co.uk/\n🕒 Updated 13:57 (NGED file 13:31)",
     );
 
     // Chester is SP Energy Networks', whose power cuts we do not read yet.
@@ -174,15 +175,30 @@ describe("/status summary", () => {
       "UPDATE subscriptions SET location = ST_MakePoint(-2.8916, 53.1934)::geography",
     );
     expect(await status()).toContain(
-      "\n\n⚡ Power cuts: not covered in your area yet.\n\n💨",
+      [
+        "",
+        "⚡ Power cuts: not covered in your area yet.",
+        "🗺 Your network operator: SP Energy Networks, https://www.spenergynetworks.co.uk/pages/power_cuts.aspx",
+        "Power cut? Call 105 (free).",
+        "",
+        "💨",
+      ].join("\n"),
     );
 
-    // Northern Ireland is outside every GB network area.
+    // Northern Ireland is outside NESO's areas: NIE Networks, by country.
     await db.query(
-      "UPDATE subscriptions SET location = ST_MakePoint(-5.93, 54.597)::geography",
+      "UPDATE subscriptions SET location = ST_MakePoint(-5.93, 54.597)::geography, country = 'Northern Ireland'",
     );
     expect(await status()).toContain(
-      "⚡ Power cuts: not covered in your area yet.",
+      "⚡ Power cuts: not covered in your area yet.\n🗺 Your network operator: NIE Networks, https://powercheck.nienetworks.co.uk/\n",
+    );
+
+    // Somewhere we know no operator for: no link rather than a guess.
+    await db.query(
+      "UPDATE subscriptions SET location = ST_MakePoint(-6.3, 49.6)::geography, country = 'England'",
+    );
+    expect(await status()).toContain(
+      "⚡ Power cuts: not covered in your area yet.\nPower cut? Call 105 (free).",
     );
   });
 });
