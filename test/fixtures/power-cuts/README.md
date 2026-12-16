@@ -48,5 +48,5 @@ codes (I, P, FI, OR, IN) are undocumented. A response at 15:45 the same day had 
 saved about 16:35 UTC. 274 rows, one per incident and postcode, for 39 incidents: 13 in progress
 (status 5), 26 finished (status 6), of which 21 planned ("Planned Work on System", "The scheduled
 work has now been completed"). `isaffected` marks the postcodes still off; INCD-849292-A has one
-of eight still off. Postcodes are one-item lists, some with a double space ("S11  8BY").
+of eight still off. Postcodes are one-item lists, some with a double space ("S11 8BY").
 Times have an offset (+00:00).
