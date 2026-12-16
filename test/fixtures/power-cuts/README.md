@@ -20,3 +20,14 @@ saved 13:40 UTC. 50 incidents: 39 planned (all already started), 11 faults; 12 i
 Midlands licence area, none in Worcestershire that day. Header changed since October
 (snake_case, planned outage and Priority Services Register counts added). Restoration and
 completion dates were empty for every row: restored incidents seem to drop out of the file.
+
+## UKPN, 16 December 2026
+
+`ukpn-live-faults-2026-12-16.json`: the whole `ukpn-live-faults` dataset as a JSON array
+(`GET https://ukpowernetworks.opendatasoft.com/api/explore/v2.1/catalog/datasets/ukpn-live-faults/exports/json`),
+saved about 15:50 UTC. The export has no 100-record limit, unlike the October `records` file.
+100 records: 13 unplanned in progress, 4 planned in progress or due later that night,
+11 planned already finished (type still "Planned", with a restoration time), 59 restored,
+13 "Multiple" groups whose incidents are also listed on their own. Postcodes come without
+spaces, separated by ";". Times have no offset (UK local), some with milliseconds.
+UKPN omits cuts affecting five homes or fewer, and often gives 0 homes for live faults.

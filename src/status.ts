@@ -108,9 +108,10 @@ export async function postcodeStatus(
     severity: string;
     valid_from: Date | null;
     etr: Date | null;
-    raw: Record<string, string>;
+    valid_to: Date | null;
+    homes_off: number | null;
   }>(
-    `SELECT e.severity, e.valid_from, e.etr, e.raw FROM events e
+    `SELECT e.severity, e.valid_from, e.etr, e.valid_to, e.homes_off FROM events e
      WHERE e.source = $1 AND e.status = 'active' AND $2 = ANY (e.postcodes)
      ORDER BY e.valid_from`,
     [NGED_SOURCE, s.postcode],
@@ -160,11 +161,8 @@ export async function postcodeStatus(
       cuts: cuts.rows.map((c) => ({
         planned: c.severity === "planned",
         since: c.valid_from,
-        plannedEnd: c.raw.planned_outage_end_date
-          ? ukLocal(c.raw.planned_outage_end_date)
-          : null,
-        homesOff:
-          Number(c.raw.confirmed_off) > 0 ? Number(c.raw.confirmed_off) : null,
+        plannedEnd: c.valid_to,
+        homesOff: c.homes_off,
         etr: c.etr,
       })),
       dataAsOf: upload ? ukLocal(upload) : null,

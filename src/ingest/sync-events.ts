@@ -82,8 +82,8 @@ async function applyFetch(
     if (!row) {
       const inserted = await db.query<{ id: string }>(
         `INSERT INTO events (source, source_id, type, severity, title, details, valid_from, raw,
-                             postcodes, etr, cause)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+                             postcodes, etr, cause, homes_off, valid_to)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
         [
           source,
           event.sourceId,
@@ -96,6 +96,8 @@ async function applyFetch(
           event.postcodes ?? null,
           event.etr ?? null,
           event.cause ?? null,
+          event.homesOff ?? null,
+          event.validTo ?? null,
         ],
       );
       changes.push({
@@ -114,7 +116,7 @@ async function applyFetch(
     await db.query(
       `UPDATE events SET severity = $2, title = $3, details = $4, valid_from = $5, raw = $6,
          version = $7, last_seen_at = now(), missed_fetches = 0,
-         postcodes = $8, etr = $9, cause = $10
+         postcodes = $8, etr = $9, cause = $10, homes_off = $11, valid_to = $12
        WHERE id = $1`,
       [
         row.id,
@@ -127,6 +129,8 @@ async function applyFetch(
         event.postcodes ?? null,
         event.etr ?? null,
         event.cause ?? null,
+        event.homesOff ?? null,
+        event.validTo ?? null,
       ],
     );
     const kind: ChangeKind = levelChanged

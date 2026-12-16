@@ -18,6 +18,10 @@ export interface NormalisedEvent {
   etr?: Date | null;
   /** What caused it, in the source's words (power cuts). */
   cause?: string | null;
+  /** Homes without power, when the source gives a number above zero (power cuts). */
+  homesOff?: number | null;
+  /** When it is due to end, e.g. the end of planned work (power cuts). */
+  validTo?: Date | null;
   /** The source item exactly as received. */
   raw: unknown;
 }
