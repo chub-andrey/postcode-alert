@@ -2,6 +2,8 @@
 // Rules (SPEC MVP item 3): facts come only from the EA message, shown in full and never
 // reworded; phone numbers and links are our fixed texts; every alert credits the source.
 // Our own per-level advice is planned (SPEC, out of MVP), once checked against GOV.UK.
+import type { RadioTip } from "../radio/radio.js";
+import { radioLine } from "./radio.js";
 
 export type FloodSeverity =
   "severe_flood_warning" | "flood_warning" | "flood_alert";
@@ -51,6 +53,7 @@ export interface FloodItem {
 export interface Recipient {
   label: string;
   postcode: string;
+  radio?: RadioTip | null;
 }
 
 /** One message for one postcode, covering every flood change in this round. */
@@ -63,7 +66,12 @@ export function floodMessage(to: Recipient, items: FloodItem[]): string {
     items.length > 1
       ? [`Floods — ${where}`, ...parts].join("\n\n")
       : parts.join("\n\n");
-  return `${text}\n\n${SOURCE}`;
+  // A Severe Flood Warning means danger to life: power and the internet may go too.
+  const severe = items.some(
+    (i) => !i.ended && i.severity === "severe_flood_warning",
+  );
+  const radio = severe ? radioLine(to.radio ?? null) : null;
+  return [text, ...(radio ? [radio] : []), SOURCE].join("\n\n");
 }
 
 function itemText(item: FloodItem, where: string | null): string {

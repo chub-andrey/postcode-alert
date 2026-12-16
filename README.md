@@ -51,7 +51,7 @@ Postcodes that show each case (checked on 15 December 2026; live warnings change
 
 ### Poll flood warnings
 
-`npm run poll` fetches Environment Agency flood warnings every 5 minutes, keeps the `events` table current and works out which subscribers to tell (`npm run poll -- --once` for a single run). There is no real channel yet, so the messages are printed instead of sent. It also fetches the DEFRA air quality forecast once an hour and alerts postcodes whose nearest forecast point is High or Very High today or tomorrow, then says when it improves. NGED power cuts (Midlands, South West, South Wales) are polled every 5 minutes too: postcodes in a cut get an alert, an update when the expected restoration time moves, and a message when the cut is no longer listed. Message texts live in `src/messages/`.
+`npm run poll` fetches Environment Agency flood warnings every 5 minutes, keeps the `events` table current and works out which subscribers to tell (`npm run poll -- --once` for a single run). There is no real channel yet, so the messages are printed instead of sent. It also fetches the DEFRA air quality forecast once an hour and alerts postcodes whose nearest forecast point is High or Very High today or tomorrow, then says when it improves. Power cuts from National Grid (Midlands, South West, South Wales), UK Power Networks, SSEN and Northern Powergrid are polled every 5 minutes too: postcodes in a cut get an alert, an update when the expected restoration time moves, and a message when the cut is no longer listed. Message texts live in `src/messages/`.
 
 ### Telegram test bot
 
@@ -60,6 +60,10 @@ Postcodes that show each case (checked on 15 December 2026; live warnings change
 3. `npm run bot`, then open the bot in Telegram and press Start.
 
 The bot sets its own description, about text and command menu on start. It also polls flood warnings every 5 minutes and sends alerts, so do not run `npm run poll` at the same time. Only one copy of the bot may run per token. Bot texts live in `src/messages/bot.ts`.
+
+### Emergency radio
+
+Each postcode card, `/status`, power cut alerts and Severe Flood Warnings name the local BBC station to tune to if the internet or power goes down, with its FM frequency. The station comes from the place postcodes.io gives (county or district, see `src/radio/stations.ts`); the frequency is that station's transmitter with the strongest signal at the postcode, from Ofcom's transmitter list saved in `src/radio/transmitters.ts`. Run `npm run radio:check` about once a month to compare it with Ofcom's current list, and `npm run radio:check -- --write` to update it. Contains Ofcom data © Ofcom, under the Open Government Licence.
 
 Other checks: `npm run lint`, `npm run typecheck`, `npm run format:check`. Stop the database with `npm run db:down`.
 

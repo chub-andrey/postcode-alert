@@ -63,6 +63,7 @@ async function addSw1a(country = "England"): Promise<string> {
     longitude: -0.141563,
     country,
     region: "London",
+    adminCounty: null,
     adminDistrict: "Westminster",
   });
   const result = await addSubscription(db, user.id, "SW1A 1AA", "Home", lookup);

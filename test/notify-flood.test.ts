@@ -178,6 +178,22 @@ describe("notifyFloods", () => {
     );
   });
 
+  it("adds the local radio station to a Severe Flood Warning only", async () => {
+    await subscribe();
+    await db.query("UPDATE subscriptions SET region = 'London'");
+    await syncEvents(db, "ea_flood", [warning(WARNING_AREA, "flood_warning")]);
+    const warned = await notify();
+    await syncEvents(db, "ea_flood", [
+      warning(WARNING_AREA, "severe_flood_warning"),
+    ]);
+    const severe = await notify();
+
+    expect(warned.sent[0]!.text).not.toMatch(/📻/);
+    expect(severe.sent[0]!.text).toMatch(
+      /\n\n📻 If the internet or power goes down: BBC Radio London, 94\.9 FM\n\nSource: Environment Agency$/,
+    );
+  });
+
   it("never sends the same version twice, and stays quiet on text-only edits", async () => {
     await subscribe();
     await syncEvents(db, "ea_flood", [warning(WARNING_AREA, "flood_warning")]);

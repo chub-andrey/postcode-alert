@@ -2,6 +2,11 @@ import type pg from "pg";
 import type { Channel } from "../channels/channel.js";
 import { ensureFloodArea, FLOOD_BUFFER_METRES } from "../flood-relevance.js";
 import { SOURCE } from "../ingest/ea-flood.js";
+import {
+  PLACE_COLUMNS,
+  type PlaceRow,
+  radioForRow,
+} from "../radio/subscription-radio.js";
 import { sendTo } from "./send.js";
 import {
   type FloodItem,
@@ -32,7 +37,7 @@ export interface NotifyResult {
   failed: number;
 }
 
-interface DueRow {
+interface DueRow extends PlaceRow {
   event_id: string;
   version: number;
   severity: string;
@@ -60,6 +65,7 @@ export async function notifyFloods(
   const due = await db.query<DueRow>(
     `SELECT e.id AS event_id, e.version, e.severity, e.status, e.details, e.source_id,
             fa.label AS area_name, s.id AS subscription_id, s.label, s.postcode,
+            ${PLACE_COLUMNS},
             u.channel, u.channel_user_id,
             u.quiet_hours_start::text, u.quiet_hours_end::text,
             last.severity AS previous_severity
@@ -115,7 +121,7 @@ export async function notifyFloods(
       db,
       options.channels,
       first,
-      floodMessage(first, items),
+      floodMessage({ ...first, radio: radioForRow(first) }, items),
     );
     if (outcome !== "sent") {
       result.failed++;

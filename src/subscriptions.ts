@@ -103,8 +103,9 @@ export async function addSubscription(
     }
 
     const inserted = await db.query<{ id: string }>(
-      `INSERT INTO subscriptions (user_id, postcode, label, location, district, country)
-       VALUES ($1, $2, $3, ST_MakePoint($4, $5)::geography, $6, $7)
+      `INSERT INTO subscriptions (user_id, postcode, label, location, district, country,
+                                  region, admin_county, admin_district, place_known)
+       VALUES ($1, $2, $3, ST_MakePoint($4, $5)::geography, $6, $7, $8, $9, $10, true)
        RETURNING id`,
       [
         userId,
@@ -114,6 +115,9 @@ export async function addSubscription(
         found.latitude,
         found.outcode,
         found.country,
+        found.region,
+        found.adminCounty,
+        found.adminDistrict,
       ],
     );
     await db.query("COMMIT");

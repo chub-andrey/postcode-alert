@@ -2,7 +2,9 @@ import type pg from "pg";
 import { checkFloodRelevance, floodAreaNamesNear } from "../flood-relevance.js";
 import { text } from "../messages/bot.js";
 import { airCardLine } from "../messages/air.js";
+import { radioLine } from "../messages/radio.js";
 import { statusMessage } from "../messages/status.js";
+import { radioForSubscription } from "../radio/subscription-radio.js";
 import { postcodeStatus } from "../status.js";
 import { airQualityFor } from "../notify/air-quality.js";
 import { activeFloodsFor } from "../notify/flood.js";
@@ -190,7 +192,12 @@ export class BotLogic {
                   this.now(),
                 ),
               ),
-            ].join("\n\n"),
+              radioLine(
+                await radioForSubscription(this.db, result.subscription.id),
+              ),
+            ]
+              .filter((part) => part !== null)
+              .join("\n\n"),
           },
           added: true,
         };

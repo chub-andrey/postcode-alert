@@ -152,6 +152,25 @@ describe("notifyPowerCuts", () => {
     expect((await notify()).sent).toEqual([]);
   });
 
+  it("says which radio station to tune to during a cut, not once it is over", async () => {
+    const home = await subscribe("B37 7JL");
+    // Solihull, in the West Midlands: BBC Radio WM.
+    await db.query(
+      "UPDATE subscriptions SET region = 'West Midlands', admin_district = 'Solihull'",
+    );
+    await feed(FAULT);
+
+    const cut = await notify();
+    for (let i = 0; i < 3; i++) await feed();
+    const back = await notify();
+
+    expect(cut.sent[0]!.to).toBe(home);
+    expect(cut.sent[0]!.text).toMatch(
+      /\n\n📻 If the internet or power goes down: BBC Radio WM, 95\.6 FM\n\nSource: /,
+    );
+    expect(back.sent[0]!.text).not.toMatch(/📻/);
+  });
+
   it("says power should be back when the operator takes a postcode off a cut that goes on", async () => {
     // As happened on 16 Dec: NGED kept INCD-80488-p open but moved it from WR6 6QZ to WR6 6QE.
     const restored = await subscribe("B37 7JL");

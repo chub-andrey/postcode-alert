@@ -141,6 +141,7 @@ describe("fetchNgedPowerCuts", () => {
 });
 
 describe("storing power cuts", () => {
+  // Creates a database inside the test, which is slow while other files do the same.
   it("keeps postcodes, restoration time and cause on the event", async () => {
     const { freshTestDb } = await import("./helpers/test-db.js");
     const { syncEvents } = await import("../src/ingest/sync-events.js");
@@ -163,5 +164,5 @@ describe("storing power cuts", () => {
     } finally {
       await db.end();
     }
-  });
+  }, 20_000);
 });

@@ -2,6 +2,8 @@
 // Facts come from the network operator's feed; we add only the 105 number and the map link.
 
 import type { PowerOperator } from "../power-operators.js";
+import type { RadioTip } from "../radio/radio.js";
+import { radioLine } from "./radio.js";
 
 export type PowerItem =
   | {
@@ -19,6 +21,7 @@ export type PowerItem =
 export interface PowerRecipient {
   label: string;
   postcode: string;
+  radio?: RadioTip | null;
 }
 
 const HELP = "Report or get updates: call 105 (free)";
@@ -35,9 +38,13 @@ export function powerMessage(
   const where = `${to.label} (${to.postcode})`;
   const parts = items.map((item) => itemText(item, where, now));
   const needsHelp = items.some((i) => i.kind !== "restored");
-  return [...parts, ...(needsHelp ? [`${HELP}\n${map}`] : []), source].join(
-    "\n\n",
-  );
+  const radio = needsHelp ? radioLine(to.radio ?? null) : null;
+  return [
+    ...parts,
+    ...(needsHelp ? [`${HELP}\n${map}`] : []),
+    ...(radio ? [radio] : []),
+    source,
+  ].join("\n\n");
 }
 
 function itemText(item: PowerItem, where: string, now: Date): string {
