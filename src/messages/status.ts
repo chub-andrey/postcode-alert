@@ -23,6 +23,10 @@ export function statusMessage(s: PostcodeStatus, now: Date): string {
       `🌊 Floods: ${floods(s.floods)}`,
       updated(f.floodsCheckedAt, "", f.nextCheckAt, now),
     ],
+    [
+      `🌦 Weather: ${weather(s.weather, now)}`,
+      updated(f.weatherCheckedAt, "", f.nextWeatherCheckAt, now),
+    ],
     !s.power.feed && s.power.cuts.length === 0
       ? [
           "⚡ Power cuts: not covered in your area yet.",
@@ -65,6 +69,23 @@ function updated(
 
 function whenOrNotYet(d: Date | null, now: Date): string {
   return d ? when(d, now) : "not yet";
+}
+
+function weather(w: PostcodeStatus["weather"], now: Date): string {
+  if (w.warnings.length > 0) {
+    return w.warnings
+      .map((x) => {
+        const from =
+          x.validFrom.getTime() > now.getTime()
+            ? `from ${when(x.validFrom, now)} `
+            : "";
+        return `${x.title}, ${from}until ${when(x.validTo, now)}.`;
+      })
+      .join(" ")
+      .concat(w.feedOk ? "" : " Met Office not responding right now.");
+  }
+  if (!w.feedOk) return "no data right now (Met Office not responding).";
+  return "no Met Office warnings.";
 }
 
 function floods(f: PostcodeStatus["floods"]): string {

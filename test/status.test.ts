@@ -56,7 +56,15 @@ beforeEach(async () => {
   await syncEvents(db, "nged", [normalisePowerCut(FAULT)]);
   // The feeds last worked a few minutes before "now".
   await db.query("TRUNCATE feed_health");
-  for (const source of ["ea_flood", "nged", "ukpn", "ssen", "npg", "defra_aq"])
+  for (const source of [
+    "ea_flood",
+    "nged",
+    "ukpn",
+    "ssen",
+    "npg",
+    "defra_aq",
+    "met_office",
+  ])
     await recordSuccess(db, source);
   await db.query("UPDATE feed_health SET last_success_at = $1", [
     new Date(NOW.getTime() - 3 * 60_000),
@@ -102,6 +110,10 @@ describe("/status summary", () => {
         "🌊 Floods: no warnings in force.",
         "🕒 Updated 13:57 · next about 14:02",
         "",
+        "🌦 Weather: no Met Office warnings.",
+        // Polled every 2 minutes: the next poll (13:59) is already due, so no time is promised.
+        "🕒 Updated 13:57",
+        "",
         "⚡ Power: power cut since 09:10 yesterday, 1 home off. Expected back: not known yet.",
         "🗺 Your network operator: National Grid Electricity Distribution, https://powercuts.nationalgrid.co.uk/",
         "🕒 Updated 13:57 (NGED file 13:31) · next about 14:02",
@@ -111,6 +123,50 @@ describe("/status summary", () => {
         "",
         "📻 If the internet or power goes down: BBC Radio WM, 95.6 FM",
       ].join("\n"),
+    );
+  });
+
+  it("names Met Office warnings covering the postcode, and says when the feed is down", async () => {
+    const { userId, ids } = await subscribe();
+    // Built from the documented fields: no warning was in force when fixtures were saved.
+    await syncEvents(db, "met_office", [
+      {
+        source: "met_office",
+        sourceId: "test-warning",
+        type: "weather",
+        severity: "amber",
+        status: "active",
+        title: "Amber warning of wind",
+        details: "Test text.",
+        validFrom: new Date("2026-12-17T06:00:00Z"),
+        validTo: new Date("2026-12-17T21:00:00Z"),
+        revision: "1.0",
+        geometry: {
+          type: "MultiPolygon",
+          coordinates: [
+            [
+              [
+                [-1.8, 52.4],
+                [-1.6, 52.4],
+                [-1.6, 52.6],
+                [-1.8, 52.6],
+                [-1.8, 52.4],
+              ],
+            ],
+          ],
+        },
+        raw: {},
+      },
+    ]);
+    const status = async () =>
+      statusMessage((await postcodeStatus(db, ids[0]!, userId, NOW))!, NOW);
+
+    expect(await status()).toContain(
+      "🌦 Weather: Amber warning of wind, from 06:00 tomorrow until 21:00 tomorrow.\n",
+    );
+    await recordFailure(db, "met_office", new Error("HTTP 403"));
+    expect(await status()).toContain(
+      "until 21:00 tomorrow. Met Office not responding right now.\n",
     );
   });
 

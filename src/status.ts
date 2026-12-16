@@ -5,6 +5,8 @@ import {
   daqiBand,
 } from "./ingest/defra-air-quality.js";
 import { SOURCE as FLOOD_SOURCE } from "./ingest/ea-flood.js";
+import { SOURCE as WEATHER_SOURCE } from "./ingest/met-office-warnings.js";
+import { type ActiveWeather, weatherWarningsFor } from "./notify/weather.js";
 import { SOURCE as NGED_SOURCE } from "./ingest/nged-power-cuts.js";
 import { networkOperatorFor } from "./network-areas.js";
 import { OTHER_OPERATORS, POWER_OPERATORS } from "./power-operators.js";
@@ -22,10 +24,20 @@ const STALE_MS: Record<string, number> = {
   [FLOOD_SOURCE]: 20 * 60_000,
   ...Object.fromEntries(POWER_OPERATORS.map((o) => [o.source, 20 * 60_000])),
   [AQ_SOURCE]: 3 * 3_600_000,
+  [WEATHER_SOURCE]: 10 * 60_000,
 };
 const FORECAST_STALE_MS = 48 * 3_600_000;
 /** How often the bot polls floods and power cuts (src/cli/bot.ts). */
 export const POLL_MS = 5 * 60_000;
+/** How often the bot polls Met Office warnings (src/cli/bot.ts). */
+export const WEATHER_POLL_MS = 2 * 60_000;
+
+/** The next poll after `at`, or null if it is already overdue or never ran. */
+function nextAfter(at: Date | null, every: number, now: Date): Date | null {
+  if (!at) return null;
+  const next = at.getTime() + every;
+  return next > now.getTime() ? new Date(next) : null;
+}
 
 /** The next daily issue after `now`, assuming the same time of day as the last one. */
 function nextDaily(issued: Date, now: Date): Date {
@@ -65,12 +77,15 @@ export interface PostcodeStatus {
     cuts: PowerCutNow[];
     dataAsOf: Date | null;
   };
+  weather: { feedOk: boolean; warnings: ActiveWeather[] };
   /** issuedAt: when Defra issued the forecast we hold. */
   air: { feedOk: boolean; days: AirDayNow[]; issuedAt: Date | null };
   radio: RadioTip | null;
   /** When we last fetched each source successfully, and when we expect to next. */
   freshness: {
     floodsCheckedAt: Date | null;
+    weatherCheckedAt: Date | null;
+    nextWeatherCheckAt: Date | null;
     powerCheckedAt: Date | null;
     nextCheckAt: Date | null;
     nextForecastAt: Date | null;
@@ -196,6 +211,10 @@ export async function postcodeStatus(
       dataAsOf:
         upload && operator?.source === NGED_SOURCE ? ukLocal(upload) : null,
     },
+    weather: {
+      feedOk: ok(WEATHER_SOURCE),
+      warnings: await weatherWarningsFor(db, subscriptionId, now),
+    },
     air: {
       feedOk: ok(AQ_SOURCE) && days.length > 0,
       days,
@@ -204,6 +223,12 @@ export async function postcodeStatus(
     radio: await radioForSubscription(db, subscriptionId),
     freshness: {
       floodsCheckedAt: checkedAt(FLOOD_SOURCE),
+      weatherCheckedAt: checkedAt(WEATHER_SOURCE),
+      nextWeatherCheckAt: nextAfter(
+        checkedAt(WEATHER_SOURCE),
+        WEATHER_POLL_MS,
+        now,
+      ),
       // Without an operator of our own here, the oldest check: no part is older than this.
       powerCheckedAt: operator
         ? checkedAt(operator.source)

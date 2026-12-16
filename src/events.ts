@@ -22,6 +22,13 @@ export interface NormalisedEvent {
   homesOff?: number | null;
   /** When it is due to end, e.g. the end of planned work (power cuts). */
   validTo?: Date | null;
+  /** Area affected as GeoJSON geometry (WGS84), when the source gives a shape. */
+  geometry?: unknown;
+  /**
+   * The source's own version of the item, when it has one (Met Office warningVersion).
+   * A new revision is a change people are told about.
+   */
+  revision?: string | null;
   /** The source item exactly as received. */
   raw: unknown;
 }

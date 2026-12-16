@@ -11,6 +11,11 @@ import type { Change } from "../ingest/sync-events.js";
 import { notifyAirQuality } from "../notify/air-quality.js";
 import { notifyFloods } from "../notify/flood.js";
 import { notifyPowerCuts } from "../notify/power.js";
+import { notifyWeather } from "../notify/weather.js";
+import {
+  newMetOfficePollState,
+  pollMetOfficeWarnings,
+} from "../ingest/poll-met-office.js";
 
 // Polls EA flood warnings and NGED power cuts (every 5 minutes) and the DEFRA air quality forecast (hourly)
 // and sends what is due.
@@ -33,6 +38,8 @@ const CHANNELS = { telegram: printer, push: printer, whatsapp: printer };
 const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await db.connect();
 await migrate(db);
+
+const weatherState = newMetOfficePollState();
 
 async function round(): Promise<void> {
   const time = new Date().toLocaleTimeString("en-GB", {
@@ -59,6 +66,15 @@ async function round(): Promise<void> {
         : `${time}  ${name} power cuts: FAILED (${power.error})`,
     );
   }
+  const metOfficeKey = process.env.METOFFICE_NSWWS_API_KEY?.trim();
+  if (metOfficeKey) {
+    const weather = await pollMetOfficeWarnings(db, metOfficeKey, weatherState);
+    console.log(
+      weather.ok
+        ? `${time}  Met Office warnings: OK, ${weather.changes.length} changes`
+        : `${time}  Met Office warnings: FAILED (${weather.error})`,
+    );
+  }
   // The air quality forecast is issued once a day: once an hour is plenty.
   if (Date.now() - lastAirFetch >= AIR_INTERVAL_MS) {
     lastAirFetch = Date.now();
@@ -77,6 +93,7 @@ async function round(): Promise<void> {
       await notifyAirQuality(db, { channels: CHANNELS }),
     ],
     ["Power cut messages", await notifyPowerCuts(db, { channels: CHANNELS })],
+    ["Weather messages", await notifyWeather(db, { channels: CHANNELS })],
   ] as const) {
     console.log(
       `${time}  ${what}: ${r.sent} sent, ${r.held} held for quiet hours, ${r.failed} failed`,
