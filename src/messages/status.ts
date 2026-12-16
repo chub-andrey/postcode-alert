@@ -72,10 +72,10 @@ function power(p: PostcodeStatus["power"], now: Date): string {
   const down = p.feeds.filter((f) => !f.ok).map((f) => f.name);
   if (p.cuts.length === 0) {
     if (down.length === p.feeds.length)
-      return `no data right now (${down.join(" and ")} not responding).`;
+      return `no data right now (${listOf(down)} not responding).`;
     const areas = p.feeds.map((f) => f.areas).join(", ");
     const notResponding =
-      down.length > 0 ? ` ${down.join(" and ")} not responding right now.` : "";
+      down.length > 0 ? ` ${listOf(down)} not responding right now.` : "";
     return `no power cuts reported.${notResponding} (Covered so far: ${areas}.)`;
   }
   return p.cuts
@@ -116,4 +116,11 @@ function clockOnly(d: Date | null, now: Date): string {
   if (!d) return "not yet";
   const full = when(d, now);
   return full.endsWith(" today") ? full.slice(0, -" today".length) : full;
+}
+
+/** "A", "A and B", "A, B and C". */
+function listOf(items: string[]): string {
+  return items.length <= 1
+    ? items.join("")
+    : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 }
