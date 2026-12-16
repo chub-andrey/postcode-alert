@@ -1,7 +1,8 @@
 import type pg from "pg";
-import { type Channel, RecipientGoneError } from "../channels/channel.js";
+import type { Channel } from "../channels/channel.js";
 import { ensureFloodArea, FLOOD_BUFFER_METRES } from "../flood-relevance.js";
 import { SOURCE } from "../ingest/ea-flood.js";
+import { sendTo } from "./send.js";
 import {
   type FloodItem,
   type FloodSeverity,
@@ -109,29 +110,14 @@ export async function notifyFloods(
       continue;
     }
 
-    const channel = options.channels[first.channel];
-    if (!channel) {
-      console.warn(`No channel adapter for ${first.channel}; message held`);
-      result.failed++;
-      continue;
-    }
     const items = toSend.map(toItem);
-    try {
-      await channel.send(first.channel_user_id, floodMessage(first, items));
-    } catch (err) {
-      if (err instanceof RecipientGoneError) {
-        // They blocked us or left: stop sending to them; the rest of the round goes on.
-        await db.query(
-          "UPDATE users SET blocked_at = now() WHERE channel = $1 AND channel_user_id = $2",
-          [first.channel, first.channel_user_id],
-        );
-        result.failed++;
-        continue;
-      }
-      console.warn(
-        `Sending to subscription ${first.subscription_id} failed; will retry`,
-        err,
-      );
+    const outcome = await sendTo(
+      db,
+      options.channels,
+      first,
+      floodMessage(first, items),
+    );
+    if (outcome !== "sent") {
       result.failed++;
       continue;
     }

@@ -3,14 +3,19 @@ import { createTelegramBot, setUpProfile } from "../bot/telegram-bot.js";
 import { telegramChannel } from "../channels/telegram.js";
 import { migrate } from "../db/migrate.js";
 import { recheckUnknownFloodStatus } from "../flood-relevance.js";
+import { pollAirQuality } from "../ingest/poll-defra-aq.js";
 import { pollEaFloods } from "../ingest/poll-ea-flood.js";
+import { notifyAirQuality } from "../notify/air-quality.js";
 import { notifyFloods } from "../notify/flood.js";
 
-// The test bot: answers people in Telegram and, every 5 minutes, polls EA flood warnings
-// and sends what is due. Only one copy may run per bot token (Telegram allows one receiver).
+// The test bot: answers people in Telegram, polls EA flood warnings every 5 minutes and
+// the DEFRA air quality forecast every hour, and sends what is due.
+// Only one copy may run per bot token (Telegram allows one receiver).
 //   npm run bot
 
 const INTERVAL_MS = 5 * 60 * 1000;
+const AIR_INTERVAL_MS = 60 * 60 * 1000;
+let lastAirFetch = 0;
 
 const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
 if (!process.env.DATABASE_URL || !token) {
@@ -47,11 +52,15 @@ const channels = { telegram: telegramChannel(bot.api) };
 async function sendDue(): Promise<void> {
   const client = await pool.connect();
   try {
-    const r = await notifyFloods(client, { channels });
-    if (r.sent + r.held + r.failed > 0) {
-      console.log(
-        `${clock()}  Messages: ${r.sent} sent, ${r.held} held for quiet hours, ${r.failed} failed`,
-      );
+    for (const [what, r] of [
+      ["Flood messages", await notifyFloods(client, { channels })],
+      ["Air quality messages", await notifyAirQuality(client, { channels })],
+    ] as const) {
+      if (r.sent + r.held + r.failed > 0) {
+        console.log(
+          `${clock()}  ${what}: ${r.sent} sent, ${r.held} held for quiet hours, ${r.failed} failed`,
+        );
+      }
     }
   } finally {
     client.release();
@@ -69,6 +78,16 @@ async function round(): Promise<void> {
         : `${clock()}  EA floods: FAILED (${result.error})`,
     );
     await recheckUnknownFloodStatus(client);
+    // The forecast is issued once a day: once an hour is plenty.
+    if (Date.now() - lastAirFetch >= AIR_INTERVAL_MS) {
+      lastAirFetch = Date.now();
+      const air = await pollAirQuality(client);
+      console.log(
+        air.ok
+          ? `${clock()}  DEFRA air quality: OK, ${air.points} forecast points`
+          : `${clock()}  DEFRA air quality: FAILED (${air.error})`,
+      );
+    }
   } finally {
     client.release();
   }

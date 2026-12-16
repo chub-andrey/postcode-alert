@@ -1,16 +1,21 @@
 import pg from "pg";
 import { consoleChannel } from "../channels/console.js";
 import { migrate } from "../db/migrate.js";
+import { pollAirQuality } from "../ingest/poll-defra-aq.js";
 import { pollEaFloods } from "../ingest/poll-ea-flood.js";
 import type { Change } from "../ingest/sync-events.js";
+import { notifyAirQuality } from "../notify/air-quality.js";
 import { notifyFloods } from "../notify/flood.js";
 
-// Polls EA flood warnings, keeps the events table current and sends what is due.
+// Polls EA flood warnings (every 5 minutes) and the DEFRA air quality forecast (hourly)
+// and sends what is due.
 // No real channel yet: messages for every user are printed here instead.
 //   npm run poll            every 5 minutes until stopped (Ctrl+C)
 //   npm run poll -- --once  one round, then exit
 
 const INTERVAL_MS = 5 * 60 * 1000;
+const AIR_INTERVAL_MS = 60 * 60 * 1000;
+let lastAirFetch = 0;
 
 if (!process.env.DATABASE_URL) {
   console.error("DATABASE_URL is not set. Copy .env.example to .env first.");
@@ -36,11 +41,28 @@ async function round(): Promise<void> {
       `${time}  EA floods: fetch failed, nothing changed (${result.error})`,
     );
   }
+  // The air quality forecast is issued once a day: once an hour is plenty.
+  if (Date.now() - lastAirFetch >= AIR_INTERVAL_MS) {
+    lastAirFetch = Date.now();
+    const air = await pollAirQuality(db);
+    console.log(
+      air.ok
+        ? `${time}  DEFRA air quality: OK, ${air.points} forecast points`
+        : `${time}  DEFRA air quality: FAILED (${air.error})`,
+    );
+  }
   // Runs even after a failed fetch: held messages (quiet hours, failed sends) still go out.
-  const sent = await notifyFloods(db, { channels: CHANNELS });
-  console.log(
-    `${time}  Messages: ${sent.sent} sent, ${sent.held} held for quiet hours, ${sent.failed} failed`,
-  );
+  for (const [what, r] of [
+    ["Flood messages", await notifyFloods(db, { channels: CHANNELS })],
+    [
+      "Air quality messages",
+      await notifyAirQuality(db, { channels: CHANNELS }),
+    ],
+  ] as const) {
+    console.log(
+      `${time}  ${what}: ${r.sent} sent, ${r.held} held for quiet hours, ${r.failed} failed`,
+    );
+  }
 }
 
 function report(time: string, changes: Change[]): void {

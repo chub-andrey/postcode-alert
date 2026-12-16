@@ -1,6 +1,8 @@
 import type pg from "pg";
 import { checkFloodRelevance, floodAreaNamesNear } from "../flood-relevance.js";
 import { text } from "../messages/bot.js";
+import { airCardLine } from "../messages/air.js";
+import { airQualityFor } from "../notify/air-quality.js";
 import { activeFloodsFor } from "../notify/flood.js";
 import { lookupPostcode, type PostcodeLookup } from "../postcodes-io.js";
 import {
@@ -39,6 +41,8 @@ export type PendingPostcodes = Map<
 >;
 
 interface Deps {
+  /** The current time; tests pin it. */
+  now?: () => Date;
   /** Shared across updates; each update gets a new BotLogic. */
   pending?: PendingPostcodes;
   lookup?: (input: string) => Promise<PostcodeLookup>;
@@ -52,12 +56,14 @@ export class BotLogic {
   private readonly pending: PendingPostcodes;
   private readonly lookup: (input: string) => Promise<PostcodeLookup>;
   private readonly fetchFn: Fetch;
+  private readonly now: () => Date;
 
   constructor(
     private readonly db: pg.ClientBase,
     deps: Deps = {},
   ) {
     this.pending = deps.pending ?? new Map();
+    this.now = deps.now ?? (() => new Date());
     this.lookup = deps.lookup ?? ((input) => lookupPostcode(input));
     this.fetchFn = deps.fetchFn ?? fetch;
   }
@@ -167,13 +173,22 @@ export class BotLogic {
         const { label: saved, postcode } = result.subscription;
         return {
           reply: {
-            text: text.added(
-              saved,
-              postcode,
-              flood,
-              areas,
-              await activeFloodsFor(this.db, result.subscription.id),
-            ),
+            text: [
+              text.added(
+                saved,
+                postcode,
+                flood,
+                areas,
+                await activeFloodsFor(this.db, result.subscription.id),
+              ),
+              airCardLine(
+                await airQualityFor(
+                  this.db,
+                  result.subscription.id,
+                  this.now(),
+                ),
+              ),
+            ].join("\n\n"),
           },
           added: true,
         };
