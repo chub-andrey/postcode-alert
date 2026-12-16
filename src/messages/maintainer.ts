@@ -62,3 +62,13 @@ export function entitlementsMessage(year: string, validUntil: string): string {
     "https://www.gov.uk/cold-weather-payment",
   ].join("\n");
 }
+
+export function linkCheckMessage(pages: number, problems: string[]): string {
+  if (problems.length === 0) {
+    return `🔗 Monthly text check: all ${pages} official pages behind the advice texts open, and every key phrase is still there.`;
+  }
+  return [
+    `⚠️ Monthly text check: ${problems.length} of ${pages} official pages changed or did not open. Check the texts in src/messages/advice.ts against them:`,
+    ...problems.map((p) => `• ${p}`),
+  ].join("\n");
+}
