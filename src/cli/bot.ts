@@ -28,6 +28,7 @@ import {
 import { loadArchive } from "../history/flood-history.js";
 import { checkFloodOutlines } from "../maintainer/flood-outlines.js";
 import { problemReporter } from "../maintainer/problems.js";
+import { monthlyLinkCheck } from "../maintainer/link-check.js";
 import { WEATHER_POLL_MS } from "../status.js";
 import { notifyAirQuality } from "../notify/air-quality.js";
 import { notifyFloods } from "../notify/flood.js";
@@ -166,6 +167,7 @@ async function round(): Promise<void> {
     await checkFloodOutlines(client, report);
     await monthlyRadioCheck(client, toMaintainer);
     await monthlyEntitlementsReminder(client, toMaintainer);
+    await monthlyLinkCheck(client, toMaintainer);
     await monthlyFloodArchiveReminder(
       client,
       toMaintainer,
