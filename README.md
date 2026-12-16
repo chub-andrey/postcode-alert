@@ -61,6 +61,8 @@ Postcodes that show each case (checked on 15 December 2026; live warnings change
 
 The bot sets its own description, about text and command menu on start. It also polls flood warnings every 5 minutes and sends alerts, so do not run `npm run poll` at the same time. Only one copy of the bot may run per token. Bot texts live in `src/messages/bot.ts`.
 
+`/status` says "Power cuts: not covered in your area yet" where the postcode's network operator is one we do not read yet (SP Energy Networks, Electricity North West, Northern Ireland). The operator comes from NESO's approximate licence area boundaries in `data/network-areas.geojson` (Supported by National Energy SO Open Data).
+
 ### Emergency radio
 
 Each postcode card, `/status`, power cut alerts and Severe Flood Warnings name the local BBC station to tune to if the internet or power goes down, with its FM frequency. The station comes from the place postcodes.io gives (county or district, see `src/radio/stations.ts`); the frequency is that station's transmitter with the strongest signal at the postcode, from Ofcom's transmitter list saved in `src/radio/transmitters.ts`. Run `npm run radio:check` about once a month to compare it with Ofcom's current list, and `npm run radio:check -- --write` to update it. Contains Ofcom data © Ofcom, under the Open Government Licence.

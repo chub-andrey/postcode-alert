@@ -23,10 +23,12 @@ export function statusMessage(s: PostcodeStatus, now: Date): string {
       `🌊 Floods: ${floods(s.floods)}`,
       updated(f.floodsCheckedAt, "", f.nextCheckAt, now),
     ],
-    [
-      `⚡ Power: ${power(s.power, now)}`,
-      updated(f.powerCheckedAt, nged, f.nextCheckAt, now),
-    ],
+    !s.power.feed && s.power.cuts.length === 0
+      ? "⚡ Power cuts: not covered in your area yet."
+      : [
+          `⚡ Power: ${power(s.power, now)}`,
+          updated(f.powerCheckedAt, nged, f.nextCheckAt, now),
+        ],
     [
       `💨 Air pollution: ${air(s.air)}`,
       `🕒 Forecast issued ${whenOrNotYet(s.air.issuedAt, now)}` +
@@ -71,14 +73,10 @@ function floods(f: PostcodeStatus["floods"]): string {
 }
 
 function power(p: PostcodeStatus["power"], now: Date): string {
-  const down = p.feeds.filter((f) => !f.ok).map((f) => f.name);
   if (p.cuts.length === 0) {
-    if (down.length === p.feeds.length)
-      return `no data right now (${listOf(down)} not responding).`;
-    const areas = p.feeds.map((f) => f.areas).join(", ");
-    const notResponding =
-      down.length > 0 ? ` ${listOf(down)} not responding right now.` : "";
-    return `no power cuts reported.${notResponding} (Covered so far: ${areas}.)`;
+    return p.feed?.ok
+      ? "no power cuts reported."
+      : `no data right now (${p.feed?.name ?? "the network operator"} not responding).`;
   }
   return p.cuts
     .map((c) => {
@@ -118,11 +116,4 @@ function clockOnly(d: Date | null, now: Date): string {
   if (!d) return "not yet";
   const full = when(d, now);
   return full.endsWith(" today") ? full.slice(0, -" today".length) : full;
-}
-
-/** "A", "A and B", "A, B and C". */
-function listOf(items: string[]): string {
-  return items.length <= 1
-    ? items.join("")
-    : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 }

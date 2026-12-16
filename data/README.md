@@ -1,0 +1,5 @@
+# Data
+
+| File                    | What it is                                                                                                                                                                                                                                                                                                                       |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `network-areas.geojson` | Approximate areas of Great Britain's 14 electricity distribution licence areas, from NESO's "GIS Boundaries for GB DNO Licence Areas" (`gb-dno-license-areas-20240503-as-geojson`). Simplified to 100 m, converted from British National Grid to WGS84, properties cut to `dno` and `area`. Supported by National Energy SO Open Data. |

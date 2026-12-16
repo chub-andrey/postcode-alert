@@ -18,6 +18,7 @@ import {
 import { pollAirQuality } from "../src/ingest/poll-defra-aq.js";
 import { syncEvents } from "../src/ingest/sync-events.js";
 import { statusMessage } from "../src/messages/status.js";
+import { loadNetworkAreas } from "../src/network-areas.js";
 import { postcodeStatus } from "../src/status.js";
 import { freshTestDb } from "./helpers/test-db.js";
 
@@ -25,6 +26,7 @@ let db: pg.Client;
 
 beforeAll(async () => {
   db = await freshTestDb("status");
+  await loadNetworkAreas(db);
 });
 
 afterAll(async () => {
@@ -63,7 +65,7 @@ beforeEach(async () => {
 
 let nextUser = 1;
 
-/** B37 7JL (a real power cut in the fixture), placed by Southampton Airport's forecast point. */
+/** B37 7JL (a real power cut in the fixture), in Solihull: NGED's area. */
 async function subscribe(floodStatus = "not_in_area", postcodes = ["B37 7JL"]) {
   const chat = `status-${nextUser++}`;
   const user = await db.query<{ id: string }>(
@@ -74,7 +76,7 @@ async function subscribe(floodStatus = "not_in_area", postcodes = ["B37 7JL"]) {
   for (const [i, postcode] of postcodes.entries()) {
     const sub = await db.query<{ id: string }>(
       `INSERT INTO subscriptions (user_id, postcode, label, location, district, country, flood_status)
-       VALUES ($1, $2, $3, ST_MakePoint(-1.36, 50.96)::geography, 'X', 'England', $4) RETURNING id`,
+       VALUES ($1, $2, $3, ST_MakePoint(-1.72, 52.48)::geography, 'X', 'England', $4) RETURNING id`,
       [user.rows[0]!.id, postcode, i === 0 ? "Mum" : `Place ${i}`, floodStatus],
     );
     ids.push(sub.rows[0]!.id);
@@ -86,8 +88,8 @@ describe("/status summary", () => {
   it("shows floods, power, air quality and the local radio station", async () => {
     const { userId, ids } = await subscribe();
     await db.query(
-      `UPDATE subscriptions SET region = 'South East', admin_county = 'Hampshire',
-         admin_district = 'Eastleigh' WHERE id = $1`,
+      `UPDATE subscriptions SET region = 'West Midlands', admin_district = 'Solihull'
+       WHERE id = $1`,
       [ids[0]],
     );
 
@@ -103,10 +105,10 @@ describe("/status summary", () => {
         "⚡ Power: power cut since 09:10 yesterday, 1 home off. Expected back: not known yet.",
         "🕒 Updated 13:57 (NGED file 13:31) · next about 14:02",
         "",
-        "💨 Air pollution: Low today (3 out of 10), Low tomorrow (3 out of 10).",
+        "💨 Air pollution: Low today (2 out of 10), Low tomorrow (2 out of 10).",
         "🕒 Forecast issued 06:00 today · next about 06:00 tomorrow",
         "",
-        "📻 If the internet or power goes down: BBC Radio Solent, 96.1 FM",
+        "📻 If the internet or power goes down: BBC Radio WM, 95.6 FM",
       ].join("\n"),
     );
   });
@@ -141,35 +143,46 @@ describe("/status summary", () => {
     expect(text).toContain(
       "🌊 Floods: no data right now (Environment Agency not responding).",
     );
+    // Only this postcode's own operator counts: the others are not its feeds.
     expect(text).toContain(
-      "⚡ Power: no power cuts reported. National Grid Electricity Distribution not responding right now. (Covered so far: Midlands, South West, South Wales, London, South East, East of England, North of Scotland, central Southern England, North East, Yorkshire.)",
+      "⚡ Power: no data right now (National Grid Electricity Distribution not responding).",
     );
 
+    await recordSuccess(db, "nged");
     await recordFailure(db, "ukpn", new Error("HTTP 503"));
-    await recordFailure(db, "ssen", new Error("HTTP 503"));
-    await recordFailure(db, "npg", new Error("HTTP 503"));
-    const allDown = statusMessage(
+    const othersDown = statusMessage(
       (await postcodeStatus(db, ids[0]!, userId, NOW))!,
       NOW,
     );
-    expect(allDown).toContain(
-      "⚡ Power: no data right now (National Grid Electricity Distribution, UK Power Networks, Scottish and Southern Electricity Networks and Northern Powergrid not responding).",
-    );
+    expect(othersDown).toContain("⚡ Power: no power cuts reported.\n");
   });
 
   it("is honest about coverage", async () => {
     const { userId, ids } = await subscribe("unavailable", ["B37 7JQ"]);
+    const status = async () =>
+      statusMessage((await postcodeStatus(db, ids[0]!, userId, NOW))!, NOW);
 
-    const text = statusMessage(
-      (await postcodeStatus(db, ids[0]!, userId, NOW))!,
-      NOW,
-    );
-
-    expect(text).toContain(
+    expect(await status()).toContain(
       "🌊 Floods: not available here yet (England only for now).",
     );
-    expect(text).toContain(
-      "⚡ Power: no power cuts reported. (Covered so far: Midlands, South West, South Wales, London, South East, East of England, North of Scotland, central Southern England, North East, Yorkshire.)",
+    expect(await status()).toContain(
+      "⚡ Power: no power cuts reported.\n🕒 Updated 13:57 (NGED file 13:31)",
+    );
+
+    // Oswestry (SY10) is SP Energy Networks', whose power cuts we do not read yet.
+    await db.query(
+      "UPDATE subscriptions SET location = ST_MakePoint(-3.0546, 52.859)::geography",
+    );
+    expect(await status()).toContain(
+      "\n\n⚡ Power cuts: not covered in your area yet.\n\n💨",
+    );
+
+    // Northern Ireland is outside every GB network area.
+    await db.query(
+      "UPDATE subscriptions SET location = ST_MakePoint(-5.93, 54.597)::geography",
+    );
+    expect(await status()).toContain(
+      "⚡ Power cuts: not covered in your area yet.",
     );
   });
 });
@@ -192,11 +205,11 @@ describe("/status summary, more cases", () => {
         type: "Polygon",
         coordinates: [
           [
-            [-1.37, 50.95],
-            [-1.35, 50.95],
-            [-1.35, 50.97],
-            [-1.37, 50.97],
-            [-1.37, 50.95],
+            [-1.73, 52.47],
+            [-1.71, 52.47],
+            [-1.71, 52.49],
+            [-1.73, 52.49],
+            [-1.73, 52.47],
           ],
         ],
       },
