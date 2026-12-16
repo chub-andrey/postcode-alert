@@ -69,14 +69,14 @@ function floods(f: PostcodeStatus["floods"]): string {
 }
 
 function power(p: PostcodeStatus["power"], now: Date): string {
-  return powerText(p, now);
-}
-
-function powerText(p: PostcodeStatus["power"], now: Date): string {
-  if (!p.feedOk)
-    return "no data right now (National Grid Electricity Distribution not responding).";
+  const down = p.feeds.filter((f) => !f.ok).map((f) => f.name);
   if (p.cuts.length === 0) {
-    return "no power cuts reported. (Covers National Grid areas: Midlands, South West, South Wales.)";
+    if (down.length === p.feeds.length)
+      return `no data right now (${down.join(" and ")} not responding).`;
+    const areas = p.feeds.map((f) => f.areas).join(", ");
+    const notResponding =
+      down.length > 0 ? ` ${down.join(" and ")} not responding right now.` : "";
+    return `no power cuts reported.${notResponding} (Covered so far: ${areas}.)`;
   }
   return p.cuts
     .map((c) => {
@@ -84,8 +84,12 @@ function powerText(p: PostcodeStatus["power"], now: Date): string {
         ? `, ${c.homesOff} ${c.homesOff === 1 ? "home" : "homes"} off`
         : "";
       if (c.planned) {
+        const start =
+          c.since && c.since.getTime() > now.getTime()
+            ? ` from ${when(c.since, now)}`
+            : "";
         const end = c.plannedEnd ? ` until ${when(c.plannedEnd, now)}` : "";
-        return `planned power cut${end}${homes}.`;
+        return `planned power cut${start}${end}${homes}.`;
       }
       const since = c.since ? ` since ${when(c.since, now)}` : "";
       const back = c.etr

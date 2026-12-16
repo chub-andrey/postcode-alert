@@ -4,6 +4,7 @@ import { migrate } from "../db/migrate.js";
 import { pollAirQuality } from "../ingest/poll-defra-aq.js";
 import { pollEaFloods } from "../ingest/poll-ea-flood.js";
 import { pollNgedPowerCuts } from "../ingest/poll-nged.js";
+import { pollUkpnPowerCuts } from "../ingest/poll-ukpn.js";
 import type { Change } from "../ingest/sync-events.js";
 import { notifyAirQuality } from "../notify/air-quality.js";
 import { notifyFloods } from "../notify/flood.js";
@@ -43,12 +44,17 @@ async function round(): Promise<void> {
       `${time}  EA floods: fetch failed, nothing changed (${result.error})`,
     );
   }
-  const power = await pollNgedPowerCuts(db);
-  console.log(
-    power.ok
-      ? `${time}  NGED power cuts: OK, ${power.changes.length} cuts tracked`
-      : `${time}  NGED power cuts: FAILED (${power.error})`,
-  );
+  for (const [name, poll] of [
+    ["NGED", pollNgedPowerCuts],
+    ["UKPN", pollUkpnPowerCuts],
+  ] as const) {
+    const power = await poll(db);
+    console.log(
+      power.ok
+        ? `${time}  ${name} power cuts: OK, ${power.changes.length} cuts tracked`
+        : `${time}  ${name} power cuts: FAILED (${power.error})`,
+    );
+  }
   // The air quality forecast is issued once a day: once an hour is plenty.
   if (Date.now() - lastAirFetch >= AIR_INTERVAL_MS) {
     lastAirFetch = Date.now();

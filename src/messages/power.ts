@@ -1,6 +1,8 @@
 // Every user-facing power cut text lives here, so it can be reviewed and translated in one place.
 // Facts come from the network operator's feed; we add only the 105 number and the map link.
 
+import type { PowerOperator } from "../power-operators.js";
+
 export type PowerItem =
   | {
       kind: "new";
@@ -20,19 +22,20 @@ export interface PowerRecipient {
 }
 
 const HELP = "Report or get updates: call 105 (free)";
-const MAP = "🗺 Live map: https://powercuts.nationalgrid.co.uk/";
-const SOURCE = "Source: National Grid Electricity Distribution";
 
 /** One message for one postcode, covering every power cut change in this round. */
 export function powerMessage(
   to: PowerRecipient,
   items: PowerItem[],
   now: Date,
+  operator: PowerOperator,
 ): string {
+  const map = `🗺 Live map: ${operator.mapUrl}`;
+  const source = `Source: ${operator.name}`;
   const where = `${to.label} (${to.postcode})`;
   const parts = items.map((item) => itemText(item, where, now));
   const needsHelp = items.some((i) => i.kind !== "restored");
-  return [...parts, ...(needsHelp ? [`${HELP}\n${MAP}`] : []), SOURCE].join(
+  return [...parts, ...(needsHelp ? [`${HELP}\n${map}`] : []), source].join(
     "\n\n",
   );
 }
@@ -69,7 +72,7 @@ function itemText(item: PowerItem, where: string, now: Date): string {
     case "restored":
       return [
         `✅ Power should be back — ${where}`,
-        `The ${item.planned ? "planned power cut" : "power cut"} is no longer listed. If you still have no power, call 105.`,
+        `${item.planned ? "The planned power cut" : "The power cut"} no longer lists your postcode. If you still have no power, call 105.`,
       ].join("\n");
   }
 }
