@@ -93,7 +93,7 @@ describe("/status summary", () => {
         "📍 Mum — B37 7JL, now",
         "🌊 Floods: no warnings in force.",
         "⚡ Power: power cut since 09:10 yesterday, 1 home off. Expected back: not known yet. NGED data as of 13:31 today.",
-        "💨 Air quality: Low today (3 out of 10), Low tomorrow (3 out of 10).",
+        "💨 Air pollution: Low today (3 out of 10), Low tomorrow (3 out of 10).",
       ].join("\n"),
     );
   });

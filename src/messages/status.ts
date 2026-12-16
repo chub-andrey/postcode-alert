@@ -16,7 +16,7 @@ export function statusMessage(s: PostcodeStatus, now: Date): string {
     `📍 ${s.label} — ${s.postcode}, now`,
     `🌊 Floods: ${floods(s.floods)}`,
     `⚡ Power: ${power(s.power, now)}`,
-    `💨 Air quality: ${air(s.air)}`,
+    `💨 Air pollution: ${air(s.air)}`,
   ].join("\n");
 }
 

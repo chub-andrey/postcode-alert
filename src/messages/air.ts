@@ -47,7 +47,7 @@ export function airMessage(
   if (change === "improving") {
     return [
       `✅ Air quality improving — ${where}`,
-      `The forecast is back to ${BAND_NAMES[worst]}.`,
+      `Air pollution is forecast back to ${BAND_NAMES[worst]}.`,
       ...dayLines,
       "",
       source,
@@ -75,10 +75,10 @@ export function airCardLine(
   point: { name: string; metres: number; today: AirDay | null } | null,
 ): string {
   if (!point || !point.today) {
-    return "💨 Air quality: no forecast yet. I'll tell you if it's forecast High.";
+    return "💨 Air pollution: no forecast yet. I'll tell you if it's forecast to be High.";
   }
   const km = Math.max(1, Math.round(point.metres / 1000));
-  return `💨 Air quality today: ${BAND_NAMES[point.today.band]} (${point.today.index} out of 10). Forecast for ${placeName(point.name)}, ${km} km away. I'll tell you if it's forecast High.`;
+  return `💨 Air pollution today: ${BAND_NAMES[point.today.band]} (${point.today.index} out of 10). Forecast for ${placeName(point.name)}, ${km} km away. I'll tell you if it's forecast to be High.`;
 }
 
 /** "SHREWSBURY (SHROPSHIRE)" → "Shrewsbury (Shropshire)". */
