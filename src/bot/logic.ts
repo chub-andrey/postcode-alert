@@ -2,6 +2,8 @@ import type pg from "pg";
 import { checkFloodRelevance, floodAreaNamesNear } from "../flood-relevance.js";
 import { text } from "../messages/bot.js";
 import { airCardLine } from "../messages/air.js";
+import { statusMessage } from "../messages/status.js";
+import { postcodeStatus } from "../status.js";
 import { airQualityFor } from "../notify/air-quality.js";
 import { activeFloodsFor } from "../notify/flood.js";
 import { lookupPostcode, type PostcodeLookup } from "../postcodes-io.js";
@@ -225,6 +227,32 @@ export class BotLogic {
     };
   }
 
+  /** One postcode: its summary at once. Several: buttons to pick one. */
+  async status(chatId: string): Promise<Reply> {
+    const subs = await this.subscriptionsOf(chatId);
+    if (subs.length === 0) return { text: text.noPostcodes };
+    if (subs.length === 1)
+      return { text: await this.statusText(chatId, subs[0]!.id) };
+    return {
+      text: text.statusPick,
+      buttons: subs.map((s) => [
+        { text: `${s.label} — ${s.postcode}`, data: `st:${s.id}` },
+      ]),
+    };
+  }
+
+  private async statusText(
+    chatId: string,
+    subscriptionId: string,
+  ): Promise<string> {
+    const userId = await this.userId(chatId);
+    const now = this.now();
+    const status = userId
+      ? await postcodeStatus(this.db, subscriptionId, userId, now)
+      : null;
+    return status ? statusMessage(status, now) : text.alreadyGone;
+  }
+
   delete(): Reply {
     return {
       text: text.deleteConfirm,
@@ -241,6 +269,13 @@ export class BotLogic {
   async callback(chatId: string, data: string): Promise<CallbackResult> {
     const none: CallbackResult = { edit: null, subscriptionsChanged: false };
     const userId = await this.userId(chatId);
+
+    const st = /^st:(\d+)$/.exec(data);
+    if (st)
+      return {
+        edit: await this.statusText(chatId, st[1]!),
+        subscriptionsChanged: false,
+      };
 
     const rm = /^rm:(\d+)$/.exec(data);
     if (rm) {

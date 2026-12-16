@@ -12,6 +12,7 @@ export const BOT_DESCRIPTION =
 export const BOT_ABOUT = "Flood alerts for your UK postcodes. Test version.";
 
 export const BOT_COMMANDS = [
+  { command: "status", description: "What's happening at your postcodes now" },
   { command: "list", description: "Your postcodes" },
   { command: "remove", description: "Stop alerts for one postcode" },
   { command: "delete", description: "Delete all your data" },
@@ -24,7 +25,7 @@ export const text = {
     "Send me a postcode to start, e.g. SW1A 1AA.",
   help:
     "Send a postcode to add it (up to 5). I'll ask what to call it, e.g. Home or Mum.\n\n" +
-    "/list – your postcodes\n/remove – stop alerts for one postcode\n/delete – delete all your data\n\n" +
+    "/status – what's happening at your postcodes now\n/list – your postcodes\n/remove – stop alerts for one postcode\n/delete – delete all your data\n\n" +
     "I only message you when something affects your postcodes.",
   askLabel: (postcode: string) =>
     `${postcode}: found. What should I call it? Send a short name, e.g. Home, Mum or Work.`,
@@ -69,6 +70,7 @@ export const text = {
       ),
     ].join("\n"),
   removePick: "Which postcode should I stop alerts for?",
+  statusPick: "Which postcode?",
   removed: (label: string, postcode: string) =>
     `Removed ${label} — ${postcode}. No more alerts for it.`,
   alreadyGone: "That postcode was already removed.",
