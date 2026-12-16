@@ -6,7 +6,8 @@ import {
 } from "./ingest/defra-air-quality.js";
 import { SOURCE as FLOOD_SOURCE } from "./ingest/ea-flood.js";
 import { SOURCE as NGED_SOURCE } from "./ingest/nged-power-cuts.js";
-import { POWER_OPERATORS } from "./power-operators.js";
+import { networkOperatorFor } from "./network-areas.js";
+import { OTHER_OPERATORS, POWER_OPERATORS } from "./power-operators.js";
 import type { RadioTip } from "./radio/radio.js";
 import { radioForSubscription } from "./radio/subscription-radio.js";
 import { type ActiveFlood, activeFloodsFor } from "./notify/flood.js";
@@ -53,11 +54,14 @@ export interface PostcodeStatus {
   postcode: string;
   floods: { feedOk: boolean; status: FloodStatus; active: ActiveFlood[] };
   /**
-   * feeds: each operator's feed and whether it works now.
-   * dataAsOf: when NGED built the file we last read (its upload_date).
+   * feed: the operator that serves this postcode and whether its feed works now; null
+   * where we do not read that operator's power cuts (yet).
+   * operator: who runs the network here and their power cut page, if we know.
+   * dataAsOf: when NGED built the file we last read (its upload_date), for NGED postcodes.
    */
   power: {
-    feeds: { name: string; areas: string; ok: boolean }[];
+    feed: { name: string; ok: boolean } | null;
+    operator: { name: string; mapUrl: string } | null;
     cuts: PowerCutNow[];
     dataAsOf: Date | null;
   };
@@ -84,8 +88,9 @@ export async function postcodeStatus(
     label: string;
     postcode: string;
     flood_status: FloodStatus;
+    country: string | null;
   }>(
-    "SELECT label, postcode, flood_status FROM subscriptions WHERE id = $1 AND user_id = $2",
+    "SELECT label, postcode, flood_status, country FROM subscriptions WHERE id = $1 AND user_id = $2",
     [subscriptionId, userId],
   );
   const s = sub.rows[0];
@@ -115,6 +120,14 @@ export async function postcodeStatus(
       now.getTime() - h.last_success_at.getTime() <= STALE_MS[source]!
     );
   };
+
+  const network =
+    s.country === "Northern Ireland"
+      ? "NIE"
+      : await networkOperatorFor(db, subscriptionId);
+  const operator = POWER_OPERATORS.find((o) => o.network === network) ?? null;
+  const anyOperator =
+    operator ?? OTHER_OPERATORS.find((o) => o.network === network) ?? null;
 
   const cuts = await db.query<{
     severity: string;
@@ -169,11 +182,10 @@ export async function postcodeStatus(
       active: await activeFloodsFor(db, subscriptionId),
     },
     power: {
-      feeds: POWER_OPERATORS.map((o) => ({
-        name: o.name,
-        areas: o.areas,
-        ok: ok(o.source),
-      })),
+      feed: operator ? { name: operator.name, ok: ok(operator.source) } : null,
+      operator: anyOperator
+        ? { name: anyOperator.name, mapUrl: anyOperator.mapUrl }
+        : null,
       cuts: cuts.rows.map((c) => ({
         planned: c.severity === "planned",
         since: c.valid_from,
@@ -181,7 +193,8 @@ export async function postcodeStatus(
         homesOff: c.homes_off,
         etr: c.etr,
       })),
-      dataAsOf: upload ? ukLocal(upload) : null,
+      dataAsOf:
+        upload && operator?.source === NGED_SOURCE ? ukLocal(upload) : null,
     },
     air: {
       feedOk: ok(AQ_SOURCE) && days.length > 0,
@@ -191,8 +204,10 @@ export async function postcodeStatus(
     radio: await radioForSubscription(db, subscriptionId),
     freshness: {
       floodsCheckedAt: checkedAt(FLOOD_SOURCE),
-      // The oldest of the operators' last checks: no part is older than this.
-      powerCheckedAt: oldest(POWER_OPERATORS.map((o) => checkedAt(o.source))),
+      // Without an operator of our own here, the oldest check: no part is older than this.
+      powerCheckedAt: operator
+        ? checkedAt(operator.source)
+        : oldest(POWER_OPERATORS.map((o) => checkedAt(o.source))),
       nextCheckAt: nextCheck(),
       // Defra issues one forecast a day, at about the same time.
       nextForecastAt: point ? nextDaily(point.issued_at, now) : null,

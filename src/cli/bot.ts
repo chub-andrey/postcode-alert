@@ -3,6 +3,7 @@ import { createTelegramBot, setUpProfile } from "../bot/telegram-bot.js";
 import { telegramChannel } from "../channels/telegram.js";
 import { migrate } from "../db/migrate.js";
 import { recheckUnknownFloodStatus } from "../flood-relevance.js";
+import { loadNetworkAreas } from "../network-areas.js";
 import { fillMissingPlaces } from "../radio/subscription-radio.js";
 import { pollAirQuality } from "../ingest/poll-defra-aq.js";
 import { pollEaFloods } from "../ingest/poll-ea-flood.js";
@@ -37,6 +38,7 @@ const pool = new pg.Pool({
 {
   const client = await pool.connect();
   await migrate(client);
+  await loadNetworkAreas(client);
   client.release();
 }
 

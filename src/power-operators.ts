@@ -1,11 +1,11 @@
 // The electricity network operators we read power cuts from. Their names and map links
-// appear in messages; the areas they cover appear in /status.
+// appear in messages.
 
 export interface PowerOperator {
   source: string;
   name: string;
-  /** Regions covered, for "no power cuts reported" in /status. */
-  areas: string;
+  /** The operator's short name in data/network-areas.geojson. */
+  network: string;
   mapUrl: string;
 }
 
@@ -13,25 +13,25 @@ export const POWER_OPERATORS: PowerOperator[] = [
   {
     source: "nged",
     name: "National Grid Electricity Distribution",
-    areas: "Midlands, South West, South Wales",
+    network: "NGED",
     mapUrl: "https://powercuts.nationalgrid.co.uk/",
   },
   {
     source: "ukpn",
     name: "UK Power Networks",
-    areas: "London, South East, East of England",
+    network: "UKPN",
     mapUrl: "https://www.ukpowernetworks.co.uk/power-cut",
   },
   {
     source: "ssen",
     name: "Scottish and Southern Electricity Networks",
-    areas: "North of Scotland, central Southern England",
+    network: "SSEN",
     mapUrl: "https://powertrack.ssen.co.uk/powertrack",
   },
   {
     source: "npg",
     name: "Northern Powergrid",
-    areas: "North East, Yorkshire",
+    network: "NPG",
     mapUrl: "https://www.northernpowergrid.com/power-cuts",
   },
 ];
@@ -41,3 +41,27 @@ export function powerOperator(source: string): PowerOperator {
   if (!operator) throw new Error(`Unknown power cut source: ${source}`);
   return operator;
 }
+
+/** Operators whose power cuts we do not read yet: /status links to their own page. */
+export const OTHER_OPERATORS: {
+  network: string;
+  name: string;
+  mapUrl: string;
+}[] = [
+  {
+    network: "SPEN",
+    name: "SP Energy Networks",
+    mapUrl: "https://www.spenergynetworks.co.uk/pages/power_cuts.aspx",
+  },
+  {
+    network: "ENWL",
+    name: "Electricity North West",
+    mapUrl: "https://www.enwl.co.uk/power-cuts/",
+  },
+  {
+    // Not in NESO's GB areas: found by country instead.
+    network: "NIE",
+    name: "NIE Networks",
+    mapUrl: "https://powercheck.nienetworks.co.uk/",
+  },
+];
