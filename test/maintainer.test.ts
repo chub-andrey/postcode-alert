@@ -1,0 +1,193 @@
+import { readFileSync } from "node:fs";
+import type pg from "pg";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { recordFailure, recordSuccess } from "../src/ingest/feed-health.js";
+import { checkFeeds } from "../src/maintainer/feed-alerts.js";
+import { monthlyRadioCheck } from "../src/maintainer/monthly.js";
+import { radioChanges } from "../src/radio/check.js";
+import { parseOfcomFm, type Transmitter } from "../src/radio/ofcom.js";
+import { TRANSMITTERS } from "../src/radio/transmitters.js";
+import { freshTestDb } from "./helpers/test-db.js";
+
+let db: pg.Client;
+
+beforeAll(async () => {
+  db = await freshTestDb("maintainer");
+});
+
+afterAll(async () => {
+  await db?.end();
+});
+
+beforeEach(async () => {
+  await db.query("TRUNCATE feed_health, maintenance_runs");
+});
+
+const NOW = new Date("2026-12-17T10:00:00Z");
+const minutesAgo = (m: number) => new Date(NOW.getTime() - m * 60_000);
+
+function inbox(fail = false) {
+  const sent: string[] = [];
+  return {
+    sent,
+    send: async (text: string) => {
+      if (fail) throw new Error("Telegram down");
+      sent.push(text);
+    },
+  };
+}
+
+async function worked(source: string, at: Date) {
+  await recordSuccess(db, source);
+  await db.query(
+    "UPDATE feed_health SET last_success_at = $2 WHERE source = $1",
+    [source, at],
+  );
+}
+
+describe("checkFeeds", () => {
+  it("says nothing while feeds work", async () => {
+    await worked("nged", minutesAgo(3));
+    await worked("met_office", minutesAgo(1));
+    const box = inbox();
+
+    expect(await checkFeeds(db, box.send, NOW)).toEqual({
+      down: [],
+      recovered: [],
+    });
+    expect(box.sent).toEqual([]);
+  });
+
+  it("reports a feed down after three failures in a row, once, and when it is back", async () => {
+    await worked("nged", minutesAgo(12));
+    await recordFailure(db, "nged", new Error("HTTP 503"));
+    await recordFailure(db, "nged", new Error("HTTP 503"));
+    const box = inbox();
+    await checkFeeds(db, box.send, NOW);
+    expect(box.sent).toEqual([]); // two failures: could be a blip
+
+    await recordFailure(db, "nged", new Error("HTTP 503"));
+    await checkFeeds(db, box.send, NOW);
+    await checkFeeds(db, box.send, NOW);
+    expect(box.sent).toEqual([
+      [
+        "⚠️ Feed down: National Grid Electricity Distribution power cuts",
+        "Last worked: 09:48 today. Failures in a row: 3.",
+        "Last error: HTTP 503",
+        'Users see "no data right now" for it in /status until it works again.',
+      ].join("\n"),
+    ]);
+
+    const later = new Date(NOW.getTime() + 25 * 60_000);
+    await worked("nged", later);
+    await checkFeeds(db, box.send, later);
+    expect(box.sent[1]).toBe(
+      "✅ Feed working again: National Grid Electricity Distribution power cuts (reported down 25 min ago).",
+    );
+  });
+
+  it("reports a feed that has gone quiet without failing", async () => {
+    await worked("met_office", minutesAgo(11)); // polled every 2 minutes
+    const box = inbox();
+
+    await checkFeeds(db, box.send, NOW);
+
+    expect(box.sent[0]).toMatch(/^⚠️ Feed down: Met Office weather warnings\n/);
+  });
+
+  it("tries again next round when the message could not be sent", async () => {
+    await worked("ukpn", minutesAgo(30));
+    expect(await checkFeeds(db, inbox(true).send, NOW)).toEqual({
+      down: [],
+      recovered: [],
+    });
+    const box = inbox();
+    await checkFeeds(db, box.send, NOW);
+    expect(box.sent).toHaveLength(1);
+  });
+});
+
+const OFCOM = readFileSync(
+  new URL(
+    "./fixtures/radio/ofcom-txparamsvhf-excerpt-2026-12-16.csv",
+    import.meta.url,
+  ),
+  "utf8",
+);
+
+describe("radioChanges", () => {
+  const shropshire = parseOfcomFm(OFCOM).filter(
+    (t) => t.station === "BBC Radio Shropshire",
+  );
+
+  it("lists new, changed and removed transmitters", () => {
+    const wrekin = shropshire.find((t) => t.site === "The Wrekin")!;
+    const before: Transmitter[] = [
+      ...shropshire.filter((t) => t.site !== "Clun" && t !== wrekin),
+      { ...wrekin, mhz: 95.9 },
+      { ...wrekin, site: "Old Mast" },
+    ];
+
+    const changes = radioChanges(before, shropshire).filter(
+      (c) => !c.startsWith("!"),
+    );
+
+    expect(changes).toEqual([
+      "+ BBC Radio Shropshire @ Clun: 104.1 MHz",
+      "~ BBC Radio Shropshire @ The Wrekin: 95.9 → 96 MHz",
+      "- BBC Radio Shropshire @ Old Mast",
+    ]);
+  });
+
+  it("flags a station we name that has no transmitter left", () => {
+    expect(radioChanges(TRANSMITTERS, TRANSMITTERS)).toEqual([]);
+    const withoutWales = TRANSMITTERS.filter(
+      (t) => t.station !== "BBC Radio Wales",
+    );
+    expect(radioChanges(withoutWales, withoutWales)).toEqual([
+      "! no transmitters for BBC Radio Wales (BBC Radio Wales)",
+    ]);
+  });
+});
+
+describe("monthlyRadioCheck", () => {
+  /** A real excerpt of Ofcom's file: against our full list it shows many removals. */
+  const excerpt = (async () => new Response(OFCOM)) as unknown as typeof fetch;
+
+  it("runs once a month and reports what it found", async () => {
+    const box = inbox();
+    expect(await monthlyRadioCheck(db, box.send, NOW, excerpt)).toBe("ran");
+    expect(box.sent[0]).toMatch(
+      /^📻 Monthly radio check: \d+ changes in Ofcom's FM list for our BBC stations\.\n/,
+    );
+    expect(box.sent[0]).toMatch(
+      /\nUpdate with: npm run radio:check -- --write$/,
+    );
+
+    const in29Days = new Date(NOW.getTime() + 29 * 86_400_000);
+    expect(await monthlyRadioCheck(db, box.send, in29Days, excerpt)).toBe(
+      "not_due",
+    );
+    const in30Days = new Date(NOW.getTime() + 30 * 86_400_000);
+    expect(await monthlyRadioCheck(db, box.send, in30Days, excerpt)).toBe(
+      "ran",
+    );
+  });
+
+  it("says when the check failed and tries again the next day", async () => {
+    const box = inbox();
+    const down = (async () =>
+      new Response("", { status: 503 })) as unknown as typeof fetch;
+
+    expect(await monthlyRadioCheck(db, box.send, NOW, down)).toBe("failed");
+    expect(box.sent).toEqual([
+      "⚠️ Monthly radio check failed: Ofcom FM list failed with HTTP 503. I'll try again tomorrow.",
+    ]);
+    const later = new Date(NOW.getTime() + 12 * 3_600_000);
+    expect(await monthlyRadioCheck(db, box.send, later, down)).toBe("not_due");
+    const tomorrow = new Date(NOW.getTime() + 86_400_000);
+    expect(await monthlyRadioCheck(db, box.send, tomorrow, excerpt)).toBe(
+      "ran",
+    );
+  });
+});

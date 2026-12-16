@@ -1,41 +1,14 @@
 import { writeFileSync } from "node:fs";
-import {
-  OFCOM_FM_URL,
-  parseOfcomFm,
-  type Transmitter,
-} from "../radio/ofcom.js";
-import { STATIONS } from "../radio/stations.js";
+import { fetchOfcomFm, radioChanges } from "../radio/check.js";
 import { TRANSMITTERS } from "../radio/transmitters.js";
 
 // Compares the BBC FM transmitters we ship with Ofcom's current list.
 //   npm run radio:check            shows what changed
 //   npm run radio:check -- --write updates src/radio/transmitters.ts
+// The bot also runs this check once a month and messages the maintainer.
 
-const response = await fetch(OFCOM_FM_URL, {
-  signal: AbortSignal.timeout(60_000),
-});
-if (!response.ok)
-  throw new Error(`Ofcom FM list failed with HTTP ${response.status}`);
-const latest = parseOfcomFm(await response.text());
-
-const key = (t: Transmitter) => `${t.station} @ ${t.site}`;
-const before = new Map(TRANSMITTERS.map((t) => [key(t), t]));
-const after = new Map(latest.map((t) => [key(t), t]));
-const changes: string[] = [];
-for (const [k, t] of after) {
-  const old = before.get(k);
-  if (!old) changes.push(`+ ${k}: ${t.mhz} MHz`);
-  else if (old.mhz !== t.mhz) changes.push(`~ ${k}: ${old.mhz} → ${t.mhz} MHz`);
-}
-for (const k of before.keys()) if (!after.has(k)) changes.push(`- ${k}`);
-
-// A station we name that has no transmitter any more would silently lose its radio tip.
-const known = new Set(latest.map((t) => t.station));
-for (const s of Object.values(STATIONS)) {
-  if (!known.has(s.ofcom))
-    changes.push(`! no transmitters for ${s.name} (${s.ofcom})`);
-}
-
+const latest = await fetchOfcomFm();
+const changes = radioChanges(TRANSMITTERS, latest);
 console.log(changes.length > 0 ? changes.join("\n") : "No changes.");
 
 if (process.argv.includes("--write")) {
