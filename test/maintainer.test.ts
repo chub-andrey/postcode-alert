@@ -5,7 +5,10 @@ import { recordFailure, recordSuccess } from "../src/ingest/feed-health.js";
 import { checkFeeds } from "../src/maintainer/feed-alerts.js";
 import { checkFloodOutlines } from "../src/maintainer/flood-outlines.js";
 import { problemReporter } from "../src/maintainer/problems.js";
-import { monthlyRadioCheck } from "../src/maintainer/monthly.js";
+import {
+  monthlyFloodArchiveReminder,
+  monthlyRadioCheck,
+} from "../src/maintainer/monthly.js";
 import { radioChanges } from "../src/radio/check.js";
 import { parseOfcomFm, type Transmitter } from "../src/radio/ofcom.js";
 import { TRANSMITTERS } from "../src/radio/transmitters.js";
@@ -264,5 +267,23 @@ describe("checkFloodOutlines", () => {
     expect(
       await checkFloodOutlines(db, problemReporter(inbox().send), NOW),
     ).toEqual([]);
+  });
+});
+
+describe("monthlyFloodArchiveReminder", () => {
+  it("reminds once a month when the archive is over two quarters old", async () => {
+    const box = inbox();
+    expect(
+      await monthlyFloodArchiveReminder(db, box.send, "2026-06-25", NOW), // 175 days
+    ).toBe("not_due");
+    expect(
+      await monthlyFloodArchiveReminder(db, box.send, "2026-05-31", NOW),
+    ).toBe("sent");
+    expect(
+      await monthlyFloodArchiveReminder(db, box.send, "2026-05-31", NOW),
+    ).toBe("not_due");
+    expect(box.sent).toEqual([
+      "🕘 The flood history archive ends on 2026-05-31; the Environment Agency has likely published a newer one. Update with: npm run flood-history",
+    ]);
   });
 });

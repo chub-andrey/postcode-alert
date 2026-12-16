@@ -49,3 +49,7 @@ export function radioCheckMessage(changes: string[]): string {
 export function radioCheckFailedMessage(error: string): string {
   return `⚠️ Monthly radio check failed: ${error}. I'll try again tomorrow.`;
 }
+
+export function floodArchiveMessage(coversTo: string): string {
+  return `🕘 The flood history archive ends on ${coversTo}; the Environment Agency has likely published a newer one. Update with: npm run flood-history`;
+}

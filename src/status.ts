@@ -9,6 +9,7 @@ import { SOURCE as WEATHER_SOURCE } from "./ingest/met-office-warnings.js";
 import { type ActiveWeather, weatherWarningsFor } from "./notify/weather.js";
 import { SOURCE as NGED_SOURCE } from "./ingest/nged-power-cuts.js";
 import { staleMs } from "./feeds.js";
+import { type FloodHistory, floodHistoryFor } from "./history/flood-history.js";
 import { networkOperatorFor } from "./network-areas.js";
 import { OTHER_OPERATORS, POWER_OPERATORS } from "./power-operators.js";
 import type { RadioTip } from "./radio/radio.js";
@@ -58,7 +59,12 @@ export interface AirDayNow {
 export interface PostcodeStatus {
   label: string;
   postcode: string;
-  floods: { feedOk: boolean; status: FloodStatus; active: ActiveFlood[] };
+  floods: {
+    feedOk: boolean;
+    status: FloodStatus;
+    active: ActiveFlood[];
+    history?: FloodHistory | null;
+  };
   /**
    * feed: the operator that serves this postcode and whether its feed works now; null
    * where we do not read that operator's power cuts (yet).
@@ -189,6 +195,7 @@ export async function postcodeStatus(
       feedOk: ok(FLOOD_SOURCE),
       status: s.flood_status,
       active: await activeFloodsFor(db, subscriptionId),
+      history: await floodHistoryFor(db, subscriptionId, s.flood_status),
     },
     power: {
       feed: operator ? { name: operator.name, ok: ok(operator.source) } : null,
