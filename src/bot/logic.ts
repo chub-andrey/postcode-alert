@@ -100,7 +100,12 @@ export class BotLogic {
       text: helpMessage({
         england: any || subs.some((s) => s.country === "England"),
         floodWarningArea: subs.some((s) => s.floodStatus === "in_warning_area"),
-        outsideScotland: any || subs.some((s) => s.country !== "Scotland"),
+        // Cold Weather Payment: England and Wales (Northern Ireland is left out by greatBritain).
+        outsideScotland:
+          any ||
+          subs.some((s) => s.country === "England" || s.country === "Wales"),
+        greatBritain: any || subs.some((s) => s.country !== "Northern Ireland"),
+        northernIreland: subs.some((s) => s.country === "Northern Ireland"),
         today: ukDay.format(this.now()),
       }),
     };

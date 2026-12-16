@@ -347,6 +347,29 @@ describe("/status summary, more cases", () => {
     );
   });
 
+  it("shows tomorrow's air quality on the night the clocks go back", async () => {
+    const { userId, ids } = await subscribe();
+    const night = new Date("2026-10-24T23:30:00Z"); // 00:30 BST on 25 Oct, a 25-hour day
+    await db.query(
+      "UPDATE aq_points SET issued_at = $1, forecast = $2::jsonb",
+      [
+        new Date("2026-10-24T05:00:00Z"),
+        JSON.stringify([
+          { date: "2026-10-25", index: 2 },
+          { date: "2026-10-26", index: 7 },
+        ]),
+      ],
+    );
+    await db.query("UPDATE feed_health SET last_success_at = $1", [night]);
+
+    const status = await postcodeStatus(db, ids[0]!, userId, night);
+
+    expect(status!.air.days.map((d) => d.date)).toEqual([
+      "2026-10-25",
+      "2026-10-26",
+    ]);
+  });
+
   it("says 'not yet' before any data has arrived, and promises no next update", async () => {
     await db.query("TRUNCATE feed_health, aq_points");
     const { userId, ids } = await subscribe();

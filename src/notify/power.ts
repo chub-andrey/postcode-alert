@@ -87,7 +87,7 @@ export async function notifyPowerCuts(
   // One message per postcode and operator (a postcode is normally served by one operator).
   const bySubscription = new Map<string, Due[]>();
   for (const row of rows.rows) {
-    const item = dueItem(row);
+    const item = dueItem(row, now);
     if (!item) continue;
     const key = `${row.subscription_id} ${row.source}`;
     const list = bySubscription.get(key) ?? [];
@@ -141,12 +141,14 @@ export async function notifyPowerCuts(
 }
 
 /** What this person should be told about this cut now, if anything. */
-function dueItem(row: Row): PowerItem | null {
+function dueItem(row: Row, now: Date): PowerItem | null {
   const planned = row.severity === "planned";
   if (row.status === "ended" || !row.listed) {
-    return row.told_version !== null && row.told_kind !== "restored"
-      ? { kind: "restored", planned, since: row.valid_from }
-      : null;
+    if (row.told_version === null || row.told_kind === "restored") return null;
+    // Planned work that never began: the power was never off, so not "back".
+    const notStarted =
+      planned && row.valid_from !== null && row.valid_from > now;
+    return { kind: "restored", planned, since: row.valid_from, notStarted };
   }
   // Not told yet, or told it was over and the postcode is listed again.
   if (row.told_version === null || row.told_kind === "restored") {

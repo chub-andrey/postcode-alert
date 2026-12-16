@@ -18,6 +18,7 @@ import {
 import { SOURCE as WEATHER_SOURCE } from "../ingest/met-office-warnings.js";
 import { notifyWeather } from "../notify/weather.js";
 import { notifyCheckIns } from "../notify/checkin.js";
+import { FEEDS } from "../feeds.js";
 import { refreshRiverLevels } from "../river-levels.js";
 import { checkFeeds, type MaintainerSend } from "../maintainer/feed-alerts.js";
 import {
@@ -137,6 +138,14 @@ process.on("unhandledRejection", (err) => {
   void report("unhandled", `⚠️ Unexpected error in the bot: ${errorText(err)}`);
 });
 
+/** Feeds this bot polls: without a key, Met Office warnings are not, and nothing waits on them. */
+const notifyOptions = {
+  channels,
+  feeds: FEEDS.map((f) => f.source).filter(
+    (source) => metOfficeKey || source !== "met_office",
+  ),
+};
+
 async function sendDue(): Promise<void> {
   const client = await pool.connect();
   try {
@@ -150,7 +159,7 @@ async function sendDue(): Promise<void> {
       // One kind of alert failing must not stop the others.
       let r: { sent: number; held: number; failed: number };
       try {
-        r = await notify(client, { channels });
+        r = await notify(client, notifyOptions);
       } catch (err) {
         await report(
           `notify ${what}`,

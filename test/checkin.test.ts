@@ -188,4 +188,15 @@ describe("notifyCheckIns", () => {
     await notifyCheckIns(db, { ...box, now: NOON });
     expect(box.sent).toHaveLength(1);
   });
+
+  it("does not wait for a feed the bot does not poll, such as Met Office with no key", async () => {
+    await person("1", daysAgo(40), [["Home", "SY10 8PG"]]);
+    const box = inbox();
+    await db.query("DELETE FROM feed_health WHERE source = 'met_office'");
+    const polled = FEEDS.map((f) => f.source).filter((s) => s !== "met_office");
+
+    await notifyCheckIns(db, { ...box, now: NOON, feeds: polled });
+
+    expect(box.sent).toHaveLength(1);
+  });
 });

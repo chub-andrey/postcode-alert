@@ -28,7 +28,13 @@ export type PowerItem =
       /** When the fault was reported, for compensation after 12 hours. */
       since?: Date | null;
     }
-  | { kind: "restored"; planned: boolean; since?: Date | null };
+  | {
+      kind: "restored";
+      planned: boolean;
+      since?: Date | null;
+      /** Planned work dropped from the list before it was due to begin. */
+      notStarted?: boolean;
+    };
 
 export interface PowerRecipient {
   label: string;
@@ -104,6 +110,12 @@ function itemText(item: PowerItem, where: string, now: Date): string {
           (item.was ? ` (was ${when(item.was, now)}).` : "."),
       ].join("\n");
     case "restored":
+      if (item.notStarted) {
+        return [
+          `🔧 Planned power cut no longer listed — ${where}`,
+          `The planned work${item.since ? ` from ${when(item.since, now)}` : ""} no longer lists your postcode. It may have been cancelled or moved: check with your network operator.`,
+        ].join("\n");
+      }
       return [
         `✅ Power should be back — ${where}`,
         `${item.planned ? "The planned power cut" : "The power cut"} no longer lists your postcode. If you still have no power, call 105.`,

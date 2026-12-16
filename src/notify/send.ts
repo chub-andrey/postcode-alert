@@ -1,3 +1,4 @@
+import { HELP_BUTTON_TEXT } from "../messages/advice.js";
 import type pg from "pg";
 import {
   type Channel,
@@ -7,7 +8,7 @@ import {
 
 /** Under alerts: opens "What help can I get?" (handled in src/bot/logic.ts). */
 export const HELP_BUTTON: ChannelButton[][] = [
-  [{ text: "What help can I get?", data: "help" }],
+  [{ text: HELP_BUTTON_TEXT, data: "help" }],
 ];
 
 // Sends one message to one person. Never throws: one failure must not stop a round.

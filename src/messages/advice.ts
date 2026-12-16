@@ -266,20 +266,33 @@ export interface HelpFor {
   floodWarningArea: boolean;
   /** Any postcode outside Scotland (Cold Weather Payment). */
   outsideScotland: boolean;
+  /** Any postcode in Great Britain: Ofgem rules and GOV.UK benefits do not cover Northern Ireland. */
+  greatBritain: boolean;
+  /** Any postcode in Northern Ireland. */
+  northernIreland: boolean;
   /** Today, UK date (YYYY-MM-DD). */
   today: string;
 }
 
 /** "What help can I get?": what may be owed or offered, by the person's postcodes. */
+/** Northern Ireland has its own network operator and rules: point there rather than guess. */
+export const NI_POWER_HELP =
+  "In Northern Ireland, NIE Networks looks after power cuts, help for vulnerable customers and payments for long cuts. Call 03457 643 643.\nMore: https://www.nienetworks.co.uk/power-cuts/help";
+
+/** The button under alerts that opens helpMessage. */
+export const HELP_BUTTON_TEXT = "What help can I get?";
+
 export function helpMessage(f: HelpFor): string {
   return [
-    "🤝 What help can I get?",
+    `🤝 ${HELP_BUTTON_TEXT}`,
     "⚡ Power cuts",
-    powerCompensation(),
-    PRIORITY_SERVICES,
+    ...(f.greatBritain ? [powerCompensation(), PRIORITY_SERVICES] : []),
+    ...(f.northernIreland ? [NI_POWER_HELP] : []),
     ...(f.england ? ["🌊 Floods", floodHelp()] : []),
     ...(f.floodWarningArea ? [FLOOD_RE] : []),
-    ...(f.outsideScotland ? [coldWeatherPayment(f.today)] : []),
+    ...(f.greatBritain && f.outsideScotland
+      ? [coldWeatherPayment(f.today)]
+      : []),
   ]
     .filter((p): p is string => p !== null)
     .join("\n\n");

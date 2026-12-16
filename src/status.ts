@@ -175,7 +175,10 @@ export async function postcodeStatus(
     [subscriptionId],
   );
   const today = ukDate(now);
-  const tomorrow = ukDate(new Date(now.getTime() + 86_400_000));
+  // A calendar day on, not 24 hours: the day the clocks go back has 25.
+  const tomorrow = new Date(Date.parse(`${today}T12:00:00Z`) + 86_400_000)
+    .toISOString()
+    .slice(0, 10);
   const point = air.rows[0];
   const days =
     point && now.getTime() - point.issued_at.getTime() <= FORECAST_STALE_MS
