@@ -1,0 +1,7 @@
+# Environment Agency Historic Flood Warnings
+
+Source: "Historic Flood Warnings" (AfA435), https://environment.data.gov.uk, file `Historic_Flood_Warnings.zip`, downloaded 16 December 2026 (the July 2026 release, messages up to 25 June 2026). Contains Environment Agency data licensed under the Open Government Licence v3.0.
+
+| File                          | What it shows                                                                                                                                                                                                                                                                                                                                                                                |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `content-excerpt-2026-07.xml` | 15 rows cut unchanged from the spreadsheet's `content.xml`: the header, the first three rows (2006 "Flood Watch"), one row of each other message type including "Update ..." and lower-case spellings, a code with a leading space (`<text:s/>`), every row for `031FSFS5SC` (Severe Flood Warnings), and the trailing empty repeated row. Only the surrounding document tags are shortened. |

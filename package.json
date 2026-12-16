@@ -24,7 +24,8 @@
     "try": "tsx --env-file-if-exists=.env src/cli/try.ts",
     "poll": "tsx --env-file-if-exists=.env src/cli/poll.ts",
     "bot": "tsx --env-file-if-exists=.env src/cli/bot.ts",
-    "radio:check": "tsx src/cli/radio-check.ts"
+    "radio:check": "tsx src/cli/radio-check.ts",
+    "flood-history": "tsx src/cli/flood-history.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

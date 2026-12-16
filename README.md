@@ -67,6 +67,10 @@ The bot sets its own description, about text and command menu on start. It also 
 
 Each postcode card, `/status`, power cut alerts and Severe Flood Warnings name the local BBC station to tune to if the internet or power goes down, with its FM frequency. The station comes from the place postcodes.io gives (county or district, see `src/radio/stations.ts`); the frequency is that station's transmitter with the strongest signal at the postcode, from Ofcom's transmitter list saved in `src/radio/transmitters.ts`. Run `npm run radio:check` about once a month to compare it with Ofcom's current list, and `npm run radio:check -- --write` to update it. Contains Ofcom data © Ofcom, under the Open Government Licence.
 
+### Flood history
+
+The postcode card and `/status` show past flood warnings for the postcode's flood area, e.g. "56 Flood Warnings for this area since 2006, the last in December 2025". The counts come from the Environment Agency's Historic Flood Warnings archive (`data/flood-history.json`, England only, published quarterly), plus warnings the bot has seen since the archive ends. Refresh the archive with `npm run flood-history`; the bot reminds the maintainer when it is two quarters old.
+
 ### Maintainer alerts
 
 With `MAINTAINER_TELEGRAM_CHAT_ID` set in `.env` (your own chat id with the bot), the bot messages you when a feed goes down (three failures in a row, or no success for longer than the feed allows) and again when it works, once each. It also reports, at most once an hour each, a crashed round, an update it could not answer, alert messages that could not be sent, postcodes.io failing, and flood warnings whose area outline could not be fetched (nobody can get those). Once a month it also compares the saved BBC transmitter list with Ofcom's and sends the result. Without it, these go to the log only.

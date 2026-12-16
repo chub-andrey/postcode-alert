@@ -3,6 +3,8 @@ import { checkFloodRelevance, floodAreaNamesNear } from "../flood-relevance.js";
 import { text } from "../messages/bot.js";
 import { airCardLine } from "../messages/air.js";
 import { radioLine } from "../messages/radio.js";
+import { floodHistoryLine } from "../messages/history.js";
+import { floodHistoryFor } from "../history/flood-history.js";
 import { statusMessage } from "../messages/status.js";
 import { radioForSubscription } from "../radio/subscription-radio.js";
 import { postcodeStatus } from "../status.js";
@@ -190,6 +192,9 @@ export class BotLogic {
                 flood,
                 areas,
                 await activeFloodsFor(this.db, result.subscription.id),
+              ),
+              floodHistoryLine(
+                await floodHistoryFor(this.db, result.subscription.id, flood),
               ),
               airCardLine(
                 await airQualityFor(

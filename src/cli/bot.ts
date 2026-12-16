@@ -18,7 +18,11 @@ import {
 import { SOURCE as WEATHER_SOURCE } from "../ingest/met-office-warnings.js";
 import { notifyWeather } from "../notify/weather.js";
 import { checkFeeds, type MaintainerSend } from "../maintainer/feed-alerts.js";
-import { monthlyRadioCheck } from "../maintainer/monthly.js";
+import {
+  monthlyFloodArchiveReminder,
+  monthlyRadioCheck,
+} from "../maintainer/monthly.js";
+import { loadArchive } from "../history/flood-history.js";
 import { checkFloodOutlines } from "../maintainer/flood-outlines.js";
 import { problemReporter } from "../maintainer/problems.js";
 import { WEATHER_POLL_MS } from "../status.js";
@@ -151,6 +155,11 @@ async function round(): Promise<void> {
     await checkFeeds(client, toMaintainer);
     await checkFloodOutlines(client, report);
     await monthlyRadioCheck(client, toMaintainer);
+    await monthlyFloodArchiveReminder(
+      client,
+      toMaintainer,
+      loadArchive().coversTo,
+    );
     await recheckUnknownFloodStatus(client);
     await fillMissingPlaces(client);
     // The forecast is issued once a day: once an hour is plenty.

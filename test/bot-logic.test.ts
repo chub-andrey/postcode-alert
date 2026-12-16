@@ -89,6 +89,8 @@ describe("BotLogic", () => {
         "",
         "Right now: no flood warnings or alerts in force here.",
         "",
+        "🕘 Past floods: no Flood Warnings for this area since 2006. (Environment Agency records)",
+        "",
         "💨 Air pollution: no forecast yet. I'll tell you if it's forecast to be High.",
         "",
         "📻 If the internet or power goes down: BBC Radio London, 94.9 FM",
