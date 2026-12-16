@@ -153,8 +153,120 @@ describe("/status summary", () => {
   });
 });
 
+describe("/status summary, more cases", () => {
+  it("names flood warnings in force", async () => {
+    const { userId, ids } = await subscribe("in_warning_area", ["B37 7JQ"]);
+    const { saveFloodArea } = await import("../src/flood-relevance.js");
+    // A small square around the subscription point stands in for a flood area outline.
+    await saveFloodArea(
+      db,
+      {
+        id: "TESTAREA",
+        kind: "warning",
+        label: "River Test at Home",
+        description: null,
+        county: null,
+      },
+      {
+        type: "Polygon",
+        coordinates: [
+          [
+            [-1.37, 50.95],
+            [-1.35, 50.95],
+            [-1.35, 50.97],
+            [-1.37, 50.97],
+            [-1.37, 50.95],
+          ],
+        ],
+      },
+    );
+    await syncEvents(db, "ea_flood", [
+      {
+        source: "ea_flood",
+        sourceId: "TESTAREA",
+        type: "flood",
+        severity: "flood_warning",
+        status: "active",
+        title: "Flood warning",
+        details: null,
+        validFrom: null,
+        raw: {},
+      },
+    ]);
+
+    const text = statusMessage(
+      (await postcodeStatus(db, ids[0]!, userId, NOW))!,
+      NOW,
+    );
+
+    expect(text).toContain(
+      "🌊 Floods: Flood Warning in force — River Test at Home.",
+    );
+  });
+
+  it("describes planned work", async () => {
+    await syncEvents(db, "nged", [
+      normalisePowerCut({
+        ...FAULT,
+        planned: "true",
+        planned_outage_start_date: "2026-12-16T09:00:00",
+        planned_outage_end_date: "2026-12-16T16:30:00",
+        confirmed_off: "57",
+      }),
+    ]);
+    const { userId, ids } = await subscribe();
+
+    const text = statusMessage(
+      (await postcodeStatus(db, ids[0]!, userId, NOW))!,
+      NOW,
+    );
+
+    expect(text).toContain(
+      "⚡ Power: planned power cut until 16:30 today, 57 homes off.",
+    );
+  });
+
+  it("says when the air pollution feed is not working", async () => {
+    const { userId, ids } = await subscribe();
+    await recordFailure(db, "defra_aq", new Error("timed out"));
+
+    const text = statusMessage(
+      (await postcodeStatus(db, ids[0]!, userId, NOW))!,
+      NOW,
+    );
+
+    expect(text).toContain(
+      "💨 Air pollution: no forecast right now (Defra not responding).",
+    );
+  });
+
+  it("says 'not yet' before any data has arrived, and promises no next update", async () => {
+    await db.query("TRUNCATE feed_health, aq_points");
+    const { userId, ids } = await subscribe();
+
+    const text = statusMessage(
+      (await postcodeStatus(db, ids[0]!, userId, NOW))!,
+      NOW,
+    );
+
+    expect(text).toContain(
+      "🕒 Updated: floods not yet, power not yet (NGED file 13:31), air pollution forecast not yet.",
+    );
+    expect(text).not.toContain("Next update");
+  });
+});
+
 describe("/status in the bot", () => {
   const bot = () => new BotLogic(db, { now: () => NOW });
+
+  it("asks for a postcode first when there are none", async () => {
+    await db.query(
+      "INSERT INTO users (channel, channel_user_id) VALUES ('telegram', 'nobody')",
+    );
+    expect((await bot().status("nobody")).text).toMatch(
+      /don't follow any postcodes/,
+    );
+  });
 
   it("answers at once when there is one postcode", async () => {
     const { chat } = await subscribe();
