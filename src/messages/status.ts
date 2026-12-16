@@ -12,14 +12,45 @@ const BAND_NAMES = {
 };
 
 export function statusMessage(s: PostcodeStatus, now: Date): string {
+  const f = s.freshness;
+  const nged = s.power.dataAsOf
+    ? ` (NGED file ${clockOnly(s.power.dataAsOf, now)})`
+    : "";
   return [
     `📍 ${s.label} — ${s.postcode}, now`,
-    `🌊 Floods: ${floods(s.floods)}`,
-    `⚡ Power: ${power(s.power, now)}`,
-    `💨 Air pollution: ${air(s.air)}`,
-    "",
-    ...freshness(s, now),
-  ].join("\n");
+    [
+      `🌊 Floods: ${floods(s.floods)}`,
+      updated(f.floodsCheckedAt, "", f.nextCheckAt, now),
+    ],
+    [
+      `⚡ Power: ${power(s.power, now)}`,
+      updated(f.powerCheckedAt, nged, f.nextCheckAt, now),
+    ],
+    [
+      `💨 Air pollution: ${air(s.air)}`,
+      `🕒 Forecast issued ${whenOrNotYet(s.air.issuedAt, now)}` +
+        (f.nextForecastAt
+          ? ` · next about ${when(f.nextForecastAt, now)}`
+          : ""),
+    ],
+  ]
+    .map((section) => (Array.isArray(section) ? section.join("\n") : section))
+    .join("\n\n");
+}
+
+/** "🕒 Updated 13:57 (NGED file 13:31) · next about 14:02" under a section. */
+function updated(
+  at: Date | null,
+  extra: string,
+  next: Date | null,
+  now: Date,
+): string {
+  const nextText = next ? ` · next about ${clockOnly(next, now)}` : "";
+  return `🕒 Updated ${clockOnly(at, now)}${extra}${nextText}`;
+}
+
+function whenOrNotYet(d: Date | null, now: Date): string {
+  return d ? when(d, now) : "not yet";
 }
 
 function floods(f: PostcodeStatus["floods"]): string {
@@ -74,31 +105,6 @@ function air(a: PostcodeStatus["air"]): string {
     )
     .join(", ")
     .concat(".");
-}
-
-/** When each source was last updated and when it should be next, so people can judge it. */
-function freshness(s: PostcodeStatus, now: Date): string[] {
-  const t = (d: Date | null) => (d ? when(d, now) : "not yet");
-  const nged = s.power.dataAsOf
-    ? ` (NGED file ${clockOnly(s.power.dataAsOf, now)})`
-    : "";
-  const updated = [
-    `floods ${clockOnly(s.freshness.floodsCheckedAt, now)}`,
-    `power ${clockOnly(s.freshness.powerCheckedAt, now)}${nged}`,
-    `air pollution forecast ${t(s.air.issuedAt)}`,
-  ];
-  const next = [
-    s.freshness.nextCheckAt
-      ? `floods and power about ${clockOnly(s.freshness.nextCheckAt, now)}`
-      : null,
-    s.freshness.nextForecastAt
-      ? `air pollution forecast about ${t(s.freshness.nextForecastAt)}`
-      : null,
-  ].filter((x): x is string => x !== null);
-  return [
-    `🕒 Updated: ${updated.join(", ")}.`,
-    ...(next.length > 0 ? [`Next update: ${next.join(", ")}.`] : []),
-  ];
 }
 
 /** Just "15:13" for today, otherwise the full "15:13 yesterday" form. */
