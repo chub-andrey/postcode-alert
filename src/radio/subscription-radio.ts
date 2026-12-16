@@ -1,5 +1,10 @@
 import type pg from "pg";
-import { lookupPostcode, type PostcodeLookup } from "../postcodes-io.js";
+import { recordFailure, recordSuccess } from "../ingest/feed-health.js";
+import {
+  lookupPostcode,
+  type PostcodeLookup,
+  SOURCE as POSTCODES_SOURCE,
+} from "../postcodes-io.js";
 import { type RadioTip, radioFor } from "./radio.js";
 
 // The radio tip for a followed postcode, from the place stored with it.
@@ -57,9 +62,11 @@ export async function fillMissingPlaces(
     let found: PostcodeLookup;
     try {
       found = await lookup(postcode);
-    } catch {
+    } catch (err) {
+      await recordFailure(db, POSTCODES_SOURCE, err);
       continue;
     }
+    await recordSuccess(db, POSTCODES_SOURCE);
     if (found.status === "found") {
       await db.query(
         `UPDATE subscriptions SET region = $2, admin_county = $3, admin_district = $4,
