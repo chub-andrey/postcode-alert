@@ -1,0 +1,546 @@
+{ 
+  "@context" : "http://environment.data.gov.uk/flood-monitoring/meta/context.jsonld" ,
+  "meta" : { 
+    "publisher" : "Environment Agency" ,
+    "licence" : "http://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" ,
+    "documentation" : "http://environment.data.gov.uk/flood-monitoring/doc/reference" ,
+    "version" : "0.9" ,
+    "comment" : "Status: Beta service" ,
+    "hasFormat" : [ "http://environment.data.gov.uk/flood-monitoring/id/stations.csv?parameter=level&lat=52.18092&long=-2.22459&dist=15", "http://environment.data.gov.uk/flood-monitoring/id/stations.rdf?parameter=level&lat=52.18092&long=-2.22459&dist=15", "http://environment.data.gov.uk/flood-monitoring/id/stations.ttl?parameter=level&lat=52.18092&long=-2.22459&dist=15", "http://environment.data.gov.uk/flood-monitoring/id/stations.html?parameter=level&lat=52.18092&long=-2.22459&dist=15" ]
+  }
+   ,
+  "items" : [ { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2642" ,
+    "RLOIid" : "2092" ,
+    "catchmentName" : "Worcestershire Middle Severn" ,
+    "dateOpened" : "2005-11-04" ,
+    "easting" : 384019 ,
+    "label" : "Worcester (Barbourne)" ,
+    "lat" : 52.206967 ,
+    "long" : -2.235272 ,
+    "measures" : [ { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2642-level-stage-i-15_min-mASD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "mASD"
+    }
+     ] ,
+    "northing" : 256554 ,
+    "notation" : "2642" ,
+    "riverName" : "River Severn" ,
+    "stageScale" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2642/stageScale" ,
+    "stationReference" : "2642" ,
+    "status" : "http://environment.data.gov.uk/flood-monitoring/def/core/statusActive" ,
+    "town" : "Worcester" ,
+    "wiskiID" : "2642"
+  }
+  , { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2011" ,
+    "RLOIid" : "2007" ,
+    "catchmentName" : "Worcestershire Middle Severn" ,
+    "dateOpened" : "1960-12-19" ,
+    "easting" : 386860 ,
+    "label" : "Harford Hill" ,
+    "lat" : 52.255374 ,
+    "long" : -2.193909 ,
+    "measures" : [ { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2011-level-stage-i-15_min-mASD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "mASD"
+    }
+     ] ,
+    "northing" : 261930 ,
+    "notation" : "2011" ,
+    "riverName" : "River Salwarpe" ,
+    "stageScale" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2011/stageScale" ,
+    "stationReference" : "2011" ,
+    "status" : "http://environment.data.gov.uk/flood-monitoring/def/core/statusActive" ,
+    "town" : "Salwarpe" ,
+    "wiskiID" : "2011"
+  }
+  , { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2086" ,
+    "RLOIid" : "2040" ,
+    "catchmentName" : "Teme" ,
+    "dateOpened" : "1993-03-17" ,
+    "easting" : 380380 ,
+    "label" : "Bransford" ,
+    "lat" : 52.177055 ,
+    "long" : -2.28833 ,
+    "measures" : [ { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2086-level-stage-i-15_min-mASD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "mASD"
+    }
+     ] ,
+    "northing" : 253240 ,
+    "notation" : "2086" ,
+    "riverName" : "River Teme" ,
+    "stageScale" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2086/stageScale" ,
+    "stationReference" : "2086" ,
+    "status" : "http://environment.data.gov.uk/flood-monitoring/def/core/statusActive" ,
+    "town" : "Bransford" ,
+    "wiskiID" : "2086"
+  }
+  , { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2616" ,
+    "RLOIid" : "2081" ,
+    "catchmentName" : "Severn Vale" ,
+    "dateOpened" : "2002-11-01" ,
+    "easting" : 385084 ,
+    "label" : "Kempsey Yacht Club" ,
+    "lat" : 52.158602 ,
+    "long" : -2.219449 ,
+    "measures" : [ { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2616-level-stage-i-15_min-mASD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "mASD"
+    }
+     ] ,
+    "northing" : 251171 ,
+    "notation" : "2616" ,
+    "riverName" : "River Severn" ,
+    "stageScale" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2616/stageScale" ,
+    "stationReference" : "2616" ,
+    "status" : "http://environment.data.gov.uk/flood-monitoring/def/core/statusActive" ,
+    "town" : "Callow End" ,
+    "wiskiID" : "2616"
+  }
+  , { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2097" ,
+    "RLOIid" : "2049" ,
+    "catchmentName" : "Warwickshire Avon" ,
+    "dateOpened" : "2000-06-02" ,
+    "easting" : 395170 ,
+    "label" : "Pershore" ,
+    "lat" : 52.10744 ,
+    "long" : -2.07193 ,
+    "measures" : [ { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2097-level-downstage-i-15_min-mASD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Downstream Stage" ,
+      "unitName" : "mASD"
+    }
+    , { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2097-level-stage-i-15_min-mASD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "mASD"
+    }
+     ] ,
+    "northing" : 245460 ,
+    "notation" : "2097" ,
+    "riverName" : "River Avon" ,
+    "stageScale" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2097/stageScale" ,
+    "stationReference" : "2097" ,
+    "status" : "http://environment.data.gov.uk/flood-monitoring/def/core/statusActive" ,
+    "town" : "Pershore" ,
+    "wiskiID" : "2097"
+  }
+  , { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2032" ,
+    "RLOIid" : "2022" ,
+    "catchmentName" : "Severn Vale" ,
+    "dateOpened" : "1970-06-05" ,
+    "easting" : 386330 ,
+    "label" : "Saxons Lode" ,
+    "lat" : 52.049661 ,
+    "long" : -2.200744 ,
+    "measures" : [ { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2032-level-stage-i-15_min-V" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "V"
+    }
+    , { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2032-level-stage-i-15_min-mASD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "mASD"
+    }
+     ] ,
+    "northing" : 239050 ,
+    "notation" : "2032" ,
+    "riverName" : "River Severn" ,
+    "stageScale" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2032/stageScale" ,
+    "stationReference" : "2032" ,
+    "status" : "http://environment.data.gov.uk/flood-monitoring/def/core/statusActive" ,
+    "town" : "Naunton" ,
+    "wiskiID" : "2032"
+  }
+  , { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2646" ,
+    "RLOIid" : "2178" ,
+    "catchmentName" : "Teme" ,
+    "dateOpened" : "2007-11-14" ,
+    "easting" : 371538 ,
+    "label" : "Stanford Bridge" ,
+    "lat" : 52.28899 ,
+    "long" : -2.418688 ,
+    "measures" : [ { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2646-level-stage-i-15_min-mASD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "mASD"
+    }
+     ] ,
+    "northing" : 265734 ,
+    "notation" : "2646" ,
+    "riverName" : "River Teme" ,
+    "stageScale" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2646/stageScale" ,
+    "stationReference" : "2646" ,
+    "status" : "http://environment.data.gov.uk/flood-monitoring/def/core/statusActive" ,
+    "town" : "Stanford Bridge" ,
+    "wiskiID" : "2646"
+  }
+  , { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2015" ,
+    "RLOIid" : "2010" ,
+    "catchmentName" : "Warwickshire Avon" ,
+    "dateOpened" : "1961-09-26" ,
+    "easting" : 392700 ,
+    "label" : "Besford Bridge" ,
+    "lat" : 52.114425 ,
+    "long" : -2.108012 ,
+    "measures" : [ { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2015-level-stage-i-15_min-mASD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "mASD"
+    }
+     ] ,
+    "northing" : 246240 ,
+    "notation" : "2015" ,
+    "riverName" : "Bow Brook" ,
+    "stageScale" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2015/stageScale" ,
+    "stationReference" : "2015" ,
+    "status" : "http://environment.data.gov.uk/flood-monitoring/def/core/statusActive" ,
+    "town" : "Pershore" ,
+    "wiskiID" : "2015"
+  }
+  , { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2131" ,
+    "RLOIid" : "2236" ,
+    "catchmentName" : "Worcestershire Middle Severn" ,
+    "dateOpened" : "2003-02-01" ,
+    "easting" : 385340 ,
+    "gridReference" : "SO8530457040" ,
+    "label" : "Shelley Close" ,
+    "lat" : 52.211373 ,
+    "long" : -2.215962 ,
+    "measures" : [ { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2131-level-stage-i-15_min-mASD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "mASD"
+    }
+     ] ,
+    "northing" : 257040 ,
+    "notation" : "2131" ,
+    "riverName" : "Barbourne Brook" ,
+    "stageScale" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2131/stageScale" ,
+    "stationReference" : "2131" ,
+    "status" : "http://environment.data.gov.uk/flood-monitoring/def/core/statusActive" ,
+    "town" : "Worcester" ,
+    "wiskiID" : "2131"
+  }
+  , { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2133" ,
+    "RLOIid" : "2223" ,
+    "catchmentName" : "Warwickshire Avon" ,
+    "dateOpened" : "2000-07-27" ,
+    "easting" : 396259 ,
+    "label" : "Wyre Piddle" ,
+    "lat" : 52.126787 ,
+    "long" : -2.056054 ,
+    "measures" : [ { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2133-level-stage-i-15_min-mASD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "mASD"
+    }
+     ] ,
+    "northing" : 247611 ,
+    "notation" : "2133" ,
+    "riverName" : "Piddle Brook" ,
+    "stageScale" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2133/stageScale" ,
+    "stationReference" : "2133" ,
+    "status" : "http://environment.data.gov.uk/flood-monitoring/def/core/statusActive" ,
+    "town" : "Wyre Piddle" ,
+    "wiskiID" : "2133"
+  }
+  , { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2872" ,
+    "RLOIid" : "2235" ,
+    "catchmentName" : "Worcestershire Middle Severn" ,
+    "dateOpened" : "1999-04-13" ,
+    "easting" : 385530 ,
+    "gridReference" : "SO8553057770" ,
+    "label" : "Perdiswell" ,
+    "lat" : 52.217941 ,
+    "long" : -2.213213 ,
+    "measures" : [ { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2872-level-stage-i-15_min----" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "---"
+    }
+    , { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2872-level-stage-i-15_min-mASD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "mASD"
+    }
+     ] ,
+    "northing" : 257770 ,
+    "notation" : "2872" ,
+    "riverName" : "Barbourne Brook" ,
+    "stageScale" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2872/stageScale" ,
+    "stationReference" : "2872" ,
+    "status" : "http://environment.data.gov.uk/flood-monitoring/def/core/statusActive" ,
+    "town" : "Worcester" ,
+    "wiskiID" : "2872"
+  }
+  , { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2515" ,
+    "RLOIid" : "2075" ,
+    "catchmentName" : "Worcestershire Middle Severn" ,
+    "dateOpened" : "2007-04-30" ,
+    "easting" : 394850 ,
+    "label" : "Stoke Prior" ,
+    "lat" : 52.306762 ,
+    "long" : -2.076947 ,
+    "measures" : [ { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2515-level-stage-i-15_min-mASD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "mASD"
+    }
+     ] ,
+    "northing" : 267631 ,
+    "notation" : "2515" ,
+    "riverName" : "River Salwarpe" ,
+    "stageScale" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2515/stageScale" ,
+    "stationReference" : "2515" ,
+    "status" : "http://environment.data.gov.uk/flood-monitoring/def/core/statusActive" ,
+    "town" : "Stoke Prior" ,
+    "wiskiID" : "2515"
+  }
+  , { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2029" ,
+    "RLOIid" : "2021" ,
+    "catchmentName" : "Teme" ,
+    "dateOpened" : "1970-06-26" ,
+    "easting" : 373490 ,
+    "label" : "Knightsford Bridge" ,
+    "lat" : 52.198971 ,
+    "long" : -2.389281 ,
+    "measures" : [ { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2029-level-stage-i-15_min-mASD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "mASD"
+    }
+     ] ,
+    "northing" : 255710 ,
+    "notation" : "2029" ,
+    "riverName" : "River Teme" ,
+    "stageScale" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2029/stageScale" ,
+    "stationReference" : "2029" ,
+    "status" : "http://environment.data.gov.uk/flood-monitoring/def/core/statusActive" ,
+    "town" : "Knightwick" ,
+    "wiskiID" : "2029"
+  }
+  , { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2085" ,
+    "RLOIid" : "2039" ,
+    "catchmentName" : "Worcestershire Middle Severn" ,
+    "dateOpened" : "1986-01-02" ,
+    "easting" : 384680 ,
+    "label" : "Diglis" ,
+    "lat" : 52.179799 ,
+    "long" : -2.225461 ,
+    "measures" : [ { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2085-level-stage-i-15_min-mASD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "mASD"
+    }
+     ] ,
+    "northing" : 253530 ,
+    "notation" : "2085" ,
+    "riverName" : "River Severn" ,
+    "stageScale" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2085/stageScale" ,
+    "stationReference" : "2085" ,
+    "status" : "http://environment.data.gov.uk/flood-monitoring/def/core/statusActive" ,
+    "town" : "Worcester" ,
+    "wiskiID" : "2085"
+  }
+  , { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2915" ,
+    "RLOIid" : "9025" ,
+    "catchmentName" : "Warwickshire Avon" ,
+    "dateOpened" : "2002-08-01" ,
+    "easting" : 391532 ,
+    "gridReference" : "SO9153340418" ,
+    "label" : "Eckington Sluice" ,
+    "lat" : 52.062065 ,
+    "long" : -2.124922 ,
+    "measures" : [ { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2915-level-stage-i-15_min-mASD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "mASD"
+    }
+     ] ,
+    "northing" : 240418 ,
+    "notation" : "2915" ,
+    "riverName" : "River Avon" ,
+    "stageScale" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2915/stageScale" ,
+    "stationReference" : "2915" ,
+    "status" : "http://environment.data.gov.uk/flood-monitoring/def/core/statusActive" ,
+    "town" : "Eckington" ,
+    "wiskiID" : "2915"
+  }
+  , { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/7086" ,
+    "easting" : 380385 ,
+    "gridReference" : "SO80385324" ,
+    "label" : "Bransford LVL" ,
+    "lat" : 52.1770999323954 ,
+    "long" : -2.2882574297306206 ,
+    "measures" : [ { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/7086-level-stage-i-15_min-mASD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "mASD"
+    }
+     ] ,
+    "northing" : 253245 ,
+    "notation" : "7086" ,
+    "stationReference" : "7086"
+  }
+  , { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2616_PCH" ,
+    "easting" : 384729 ,
+    "gridReference" : "SO8472948960" ,
+    "label" : "Kempsey PS" ,
+    "lat" : 52.138715 ,
+    "long" : -2.224538 ,
+    "measures" : [ { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2616_PCH-level-stage-i-15_min-mAOD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "mAOD"
+    }
+     ] ,
+    "northing" : 248960 ,
+    "notation" : "2616_PCH" ,
+    "stationReference" : "2616_PCH"
+  }
+  , { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2616_HBR" ,
+    "easting" : 384729 ,
+    "gridReference" : "SO8472948960" ,
+    "label" : "Kempsey PS" ,
+    "lat" : 52.138715 ,
+    "long" : -2.224538 ,
+    "measures" : [ { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2616_HBR-level-stage-i-15_min-mAOD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "mAOD"
+    }
+     ] ,
+    "northing" : 248960 ,
+    "notation" : "2616_HBR" ,
+    "stationReference" : "2616_HBR"
+  }
+  , { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2616_SEV" ,
+    "easting" : 384729 ,
+    "gridReference" : "SO8472948960" ,
+    "label" : "Kempsey PS" ,
+    "lat" : 52.138715 ,
+    "long" : -2.224538 ,
+    "measures" : [ { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2616_SEV-level-stage-i-15_min-mAOD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "mAOD"
+    }
+     ] ,
+    "northing" : 248960 ,
+    "notation" : "2616_SEV" ,
+    "stationReference" : "2616_SEV"
+  }
+  , { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2546" ,
+    "easting" : 395040 ,
+    "gridReference" : "SO9504067027" ,
+    "label" : "Stoke Prior Hanbury Road" ,
+    "lat" : 52.301333 ,
+    "long" : -2.074152 ,
+    "measures" : [ { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2546-level-stage-i-15_min-mASD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "mASD"
+    }
+     ] ,
+    "northing" : 267027 ,
+    "notation" : "2546" ,
+    "stationReference" : "2546"
+  }
+   ]
+}
+

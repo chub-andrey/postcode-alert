@@ -1,0 +1,41 @@
+{ 
+  "@context" : "http://environment.data.gov.uk/flood-monitoring/meta/context.jsonld" ,
+  "meta" : { 
+    "publisher" : "Environment Agency" ,
+    "licence" : "http://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" ,
+    "documentation" : "http://environment.data.gov.uk/flood-monitoring/doc/reference" ,
+    "version" : "0.9" ,
+    "comment" : "Status: Beta service" ,
+    "hasFormat" : [ "http://environment.data.gov.uk/flood-monitoring/id/floodAreas/031FWFVY60.rdf", "http://environment.data.gov.uk/flood-monitoring/id/floodAreas/031FWFVY60.ttl", "http://environment.data.gov.uk/flood-monitoring/id/floodAreas/031FWFVY60.html" ]
+  }
+   ,
+  "items" : { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/floodAreas/031FWFVY60" ,
+    "county" : "Shropshire" ,
+    "description" : "River Vyrnwy at Melverley including Melverley Green" ,
+    "eaAreaName" : "West Midlands" ,
+    "envelope" : { 
+      "lowerCorner" : { 
+        "x" : 331132 ,
+        "y" : 315545
+      }
+       ,
+      "upperCorner" : { 
+        "x" : 335455 ,
+        "y" : 320612
+      }
+    }
+     ,
+    "floodWatchArea" : "http://environment.data.gov.uk/flood-monitoring/id/floodAreas/031WAF114" ,
+    "fwdCode" : "031FWFVY60" ,
+    "label" : "River Vyrnwy at Melverley" ,
+    "lat" : 52.75425 ,
+    "long" : -2.98844 ,
+    "notation" : "031FWFVY60" ,
+    "polygon" : "http://environment.data.gov.uk/flood-monitoring/id/floodAreas/031FWFVY60/polygon" ,
+    "quickDialNumber" : "309107" ,
+    "riverOrSea" : "River Vyrnwy" ,
+    "type" : [ "http://environment.data.gov.uk/flood-monitoring/def/core/FloodArea", "http://environment.data.gov.uk/flood-monitoring/def/core/FloodWarningArea" ]
+  }
+}
+

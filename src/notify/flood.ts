@@ -8,6 +8,7 @@ import {
   radioForRow,
 } from "../radio/subscription-radio.js";
 import { sendTo } from "./send.js";
+import { riverLevelFor } from "../river-levels.js";
 import {
   type FloodItem,
   type FloodSeverity,
@@ -116,7 +117,15 @@ export async function notifyFloods(
       continue;
     }
 
-    const items = toSend.map(toItem);
+    const items = await Promise.all(
+      toSend.map(async (r) => ({
+        ...toItem(r),
+        river:
+          r.status === "active"
+            ? await riverLevelFor(db, r.source_id, now)
+            : null,
+      })),
+    );
     const outcome = await sendTo(
       db,
       options.channels,

@@ -1,0 +1,382 @@
+{ 
+  "@context" : "http://environment.data.gov.uk/flood-monitoring/meta/context.jsonld" ,
+  "meta" : { 
+    "publisher" : "Environment Agency" ,
+    "licence" : "http://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" ,
+    "documentation" : "http://environment.data.gov.uk/flood-monitoring/doc/reference" ,
+    "version" : "0.9" ,
+    "comment" : "Status: Beta service" ,
+    "hasFormat" : [ "http://environment.data.gov.uk/flood-monitoring/id/stations.csv?parameter=level&lat=52.75425&long=-2.98844&dist=15", "http://environment.data.gov.uk/flood-monitoring/id/stations.rdf?parameter=level&lat=52.75425&long=-2.98844&dist=15", "http://environment.data.gov.uk/flood-monitoring/id/stations.ttl?parameter=level&lat=52.75425&long=-2.98844&dist=15", "http://environment.data.gov.uk/flood-monitoring/id/stations.html?parameter=level&lat=52.75425&long=-2.98844&dist=15" ]
+  }
+   ,
+  "items" : [ { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2020" ,
+    "RLOIid" : "2014" ,
+    "catchmentName" : "Shropshire Middle Severn" ,
+    "dateOpened" : "1963-09-25" ,
+    "easting" : 343440 ,
+    "label" : "Yeaton" ,
+    "lat" : 52.76777 ,
+    "long" : -2.839715 ,
+    "measures" : [ { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2020-level-stage-i-15_min-mASD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "mASD"
+    }
+     ] ,
+    "northing" : 319240 ,
+    "notation" : "2020" ,
+    "riverName" : "River Perry" ,
+    "stageScale" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2020/stageScale" ,
+    "stationReference" : "2020" ,
+    "status" : "http://environment.data.gov.uk/flood-monitoring/def/core/statusActive" ,
+    "town" : "Yeaton" ,
+    "wiskiID" : "2020"
+  }
+  , { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2175" ,
+    "RLOIid" : "2067" ,
+    "catchmentName" : "Severn Uplands" ,
+    "dateOpened" : "1991-12-27" ,
+    "easting" : 332960 ,
+    "label" : "Crew Green" ,
+    "lat" : 52.735739 ,
+    "long" : -2.994315 ,
+    "measures" : [ { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2175-level-stage-i-15_min-mASD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "mASD"
+    }
+     ] ,
+    "northing" : 315810 ,
+    "notation" : "2175" ,
+    "riverName" : "River Severn" ,
+    "stageScale" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2175/stageScale" ,
+    "stationReference" : "2175" ,
+    "status" : "http://environment.data.gov.uk/flood-monitoring/def/core/statusActive" ,
+    "town" : "Crewgreen" ,
+    "wiskiID" : "2175"
+  }
+  , { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2830" ,
+    "RLOIid" : "2094" ,
+    "catchmentName" : "Severn Uplands" ,
+    "dateOpened" : "1994-09-14" ,
+    "easting" : 335230 ,
+    "label" : "Hayes Basin" ,
+    "lat" : 52.735118 ,
+    "long" : -2.960681 ,
+    "measures" : [ { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2830-level-stage-i-15_min-mASD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "mASD"
+    }
+     ] ,
+    "northing" : 315710 ,
+    "notation" : "2830" ,
+    "riverName" : "Field Drain" ,
+    "stageScale" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2830/stageScale" ,
+    "stationReference" : "2830" ,
+    "status" : "http://environment.data.gov.uk/flood-monitoring/def/core/statusActive" ,
+    "town" : "Alberbury" ,
+    "wiskiID" : "2830"
+  }
+  , { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2005" ,
+    "RLOIid" : "2004" ,
+    "catchmentName" : "Severn Uplands" ,
+    "dateOpened" : "1952-04-28" ,
+    "easting" : 341190 ,
+    "label" : "Montford" ,
+    "lat" : 52.724474 ,
+    "long" : -2.872198 ,
+    "measures" : [ { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2005-level-stage-i-15_min-mASD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "mASD"
+    }
+     ] ,
+    "northing" : 314450 ,
+    "notation" : "2005" ,
+    "riverName" : "River Severn" ,
+    "stageScale" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2005/stageScale" ,
+    "stationReference" : "2005" ,
+    "status" : "http://environment.data.gov.uk/flood-monitoring/def/core/statusActive" ,
+    "town" : "Montford" ,
+    "wiskiID" : "2005"
+  }
+  , { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2831" ,
+    "RLOIid" : "9308" ,
+    "catchmentName" : "Severn Uplands" ,
+    "dateOpened" : "1994-05-24" ,
+    "easting" : 334507 ,
+    "gridReference" : "SJ3450717084" ,
+    "label" : "Cae Howel" ,
+    "lat" : 52.74738 ,
+    "long" : -2.971662 ,
+    "measures" : [ { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2831-level-stage-i-15_min-mASD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "mASD"
+    }
+     ] ,
+    "northing" : 317084 ,
+    "notation" : "2831" ,
+    "riverName" : "River Severn" ,
+    "stageScale" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2831/stageScale" ,
+    "stationReference" : "2831" ,
+    "status" : "http://environment.data.gov.uk/flood-monitoring/def/core/statusActive" ,
+    "town" : "Cae Howel" ,
+    "wiskiID" : "2831"
+  }
+  , { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2832" ,
+    "RLOIid" : "2096" ,
+    "catchmentName" : "Severn Uplands" ,
+    "dateOpened" : "1994-04-26" ,
+    "easting" : 330090 ,
+    "label" : "Maesbrook" ,
+    "lat" : 52.779686 ,
+    "long" : -3.037866 ,
+    "measures" : [ { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2832-level-stage-i-15_min-mASD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "mASD"
+    }
+     ] ,
+    "northing" : 320740 ,
+    "notation" : "2832" ,
+    "riverName" : "Flood Channel" ,
+    "stageScale" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2832/stageScale" ,
+    "stationReference" : "2832" ,
+    "status" : "http://environment.data.gov.uk/flood-monitoring/def/core/statusActive" ,
+    "town" : "Maesbrook" ,
+    "wiskiID" : "2832"
+  }
+  , { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2018" ,
+    "RLOIid" : "2013" ,
+    "catchmentName" : "Severn Uplands" ,
+    "dateOpened" : "1962-10-01" ,
+    "easting" : 346570 ,
+    "label" : "Hookagate" ,
+    "lat" : 52.678113 ,
+    "long" : -2.791698 ,
+    "measures" : [ { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2018-level-stage-i-15_min-mASD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "mASD"
+    }
+     ] ,
+    "northing" : 309230 ,
+    "notation" : "2018" ,
+    "riverName" : "Rea Brook" ,
+    "stageScale" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2018/stageScale" ,
+    "stationReference" : "2018" ,
+    "status" : "http://environment.data.gov.uk/flood-monitoring/def/core/statusActive" ,
+    "town" : "Hookagate" ,
+    "wiskiID" : "2018"
+  }
+  , { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2038" ,
+    "RLOIid" : "2025" ,
+    "catchmentName" : "Severn Uplands" ,
+    "dateOpened" : "1973-05-11" ,
+    "easting" : 325230 ,
+    "label" : "Llanyblodwel" ,
+    "lat" : 52.794313 ,
+    "long" : -3.110292 ,
+    "measures" : [ { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2038-level-stage-i-15_min-mASD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "mASD"
+    }
+     ] ,
+    "northing" : 322440 ,
+    "notation" : "2038" ,
+    "riverName" : "River Tanat" ,
+    "stageScale" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2038/stageScale" ,
+    "stationReference" : "2038" ,
+    "status" : "http://environment.data.gov.uk/flood-monitoring/def/core/statusActive" ,
+    "town" : "Llanyblodwel" ,
+    "wiskiID" : "2038"
+  }
+  , { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2265" ,
+    "RLOIid" : "9502" ,
+    "catchmentName" : "Severn Uplands" ,
+    "dateOpened" : "2022-01-03" ,
+    "easting" : 338825 ,
+    "gridReference" : "SJ3882507786" ,
+    "label" : "Farley Bridge" ,
+    "lat" : 52.664312 ,
+    "long" : -2.90597 ,
+    "measures" : [ { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2265-level-stage-i-15_min-mASD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "mASD"
+    }
+     ] ,
+    "northing" : 307786 ,
+    "notation" : "2265" ,
+    "riverName" : "Rea Brook" ,
+    "stageScale" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2265/stageScale" ,
+    "stationReference" : "2265" ,
+    "status" : "http://environment.data.gov.uk/flood-monitoring/def/core/statusActive" ,
+    "wiskiID" : "2265"
+  }
+  , { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2833" ,
+    "RLOIid" : "2095" ,
+    "catchmentName" : "Severn Uplands" ,
+    "dateOpened" : "1994-05-24" ,
+    "easting" : 334449 ,
+    "gridReference" : "SJ3444917096" ,
+    "label" : "Cae Howel" ,
+    "lat" : 52.747481 ,
+    "long" : -2.972523 ,
+    "measures" : [ { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2833-level-stage-i-15_min-mASD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "mASD"
+    }
+     ] ,
+    "northing" : 317096 ,
+    "notation" : "2833" ,
+    "riverName" : "New Cut" ,
+    "stageScale" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2833/stageScale" ,
+    "stationReference" : "2833" ,
+    "status" : "http://environment.data.gov.uk/flood-monitoring/def/core/statusActive" ,
+    "town" : "Melverley" ,
+    "wiskiID" : "2833"
+  }
+  , { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2834" ,
+    "RLOIid" : "9509" ,
+    "catchmentName" : "Severn Uplands" ,
+    "dateOpened" : "2022-01-01" ,
+    "easting" : 336375 ,
+    "gridReference" : "SJ3637516680" ,
+    "label" : "Buckley Farm" ,
+    "lat" : 52.743972 ,
+    "long" : -2.943914 ,
+    "measures" : [ { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2834-level-stage-i-15_min----" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "---"
+    }
+    , { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2834-level-stage-i-15_min-mASD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "mASD"
+    }
+     ] ,
+    "northing" : 316680 ,
+    "notation" : "2834" ,
+    "riverName" : "Pentre Brook" ,
+    "stageScale" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2834/stageScale" ,
+    "stationReference" : "2834" ,
+    "status" : "http://environment.data.gov.uk/flood-monitoring/def/core/statusActive" ,
+    "town" : "On Prentre Brook approx 400m from confluence with River Severn." ,
+    "wiskiID" : "2834"
+  }
+  , { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2061" ,
+    "easting" : 329905 ,
+    "gridReference" : "SJ2990516938" ,
+    "label" : "Llandrinio River Station" ,
+    "lat" : 52.74549 ,
+    "long" : -3.039794 ,
+    "measures" : [ { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2061-level-stage-i-15_min-mASD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "mASD"
+    }
+     ] ,
+    "northing" : 316938 ,
+    "notation" : "2061" ,
+    "stationReference" : "2061"
+  }
+  , { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2021" ,
+    "easting" : 325375 ,
+    "gridReference" : "SJ2537519598" ,
+    "label" : "Llanymynech River Station" ,
+    "lat" : 52.76879 ,
+    "long" : -3.107493 ,
+    "measures" : [ { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2021-level-stage-i-15_min-mASD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "mASD"
+    }
+     ] ,
+    "northing" : 319598 ,
+    "notation" : "2021" ,
+    "stationReference" : "2021"
+  }
+  , { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2612" ,
+    "easting" : 346440 ,
+    "gridReference" : "SJ4644018210" ,
+    "label" : "Uffington LVL" ,
+    "lat" : 52.758818 ,
+    "long" : -2.795088 ,
+    "measures" : [ { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2612-level-stage-i-15_min-mASD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "unitName" : "mASD"
+    }
+     ] ,
+    "northing" : 318210 ,
+    "notation" : "2612" ,
+    "stationReference" : "2612"
+  }
+   ]
+}
+

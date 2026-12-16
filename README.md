@@ -67,6 +67,10 @@ The bot sets its own description, about text and command menu on start. It also 
 
 Each postcode card, `/status`, power cut alerts and Severe Flood Warnings name the local BBC station to tune to if the internet or power goes down, with its FM frequency. The station comes from the place postcodes.io gives (county or district, see `src/radio/stations.ts`); the frequency is that station's transmitter with the strongest signal at the postcode, from Ofcom's transmitter list saved in `src/radio/transmitters.ts`. Run `npm run radio:check` about once a month to compare it with Ofcom's current list, and `npm run radio:check -- --write` to update it. Contains Ofcom data © Ofcom, under the Open Government Licence.
 
+### River levels in flood messages
+
+Flood Alerts and Warnings include the latest reading from the Environment Agency gauge on the flood area's own river nearest the area, with its trend over the last hour and its usual range, e.g. "📏 River Severn at Diglis: 3.10 m and rising, above its usual 0.55–2.80 m, reading at 22:51." The gauge is looked up once a month per area and the reading refreshed every round while a warning is in force, so a message never waits for EA. No line when the river has no EA gauge nearby (coastal areas, rivers gauged by Natural Resources Wales) or the reading is over two hours old.
+
 ### Monthly check-in
 
 Someone who has had no message from the bot for 30 days (no alert, no check-in) gets a short "all quiet" note listing the postcodes still being watched, between 10:00 and 19:00 UK time and outside their quiet hours. It is skipped while any feed is down, so it never says all is quiet when the bot cannot see.

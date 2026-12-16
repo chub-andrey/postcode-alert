@@ -18,6 +18,7 @@ import {
 import { SOURCE as WEATHER_SOURCE } from "../ingest/met-office-warnings.js";
 import { notifyWeather } from "../notify/weather.js";
 import { notifyCheckIns } from "../notify/checkin.js";
+import { refreshRiverLevels } from "../river-levels.js";
 import { checkFeeds, type MaintainerSend } from "../maintainer/feed-alerts.js";
 import {
   monthlyFloodArchiveReminder,
@@ -140,6 +141,12 @@ async function round(): Promise<void> {
         ? `${clock()}  EA floods: OK, ${result.changes.length} warnings tracked`
         : `${clock()}  EA floods: FAILED (${result.error})`,
     );
+    const rivers = await refreshRiverLevels(client);
+    if (rivers.areas > 0) {
+      console.log(
+        `${clock()}  EA river levels: ${rivers.levels} of ${rivers.areas} warning areas have a gauge reading${rivers.failed ? `, ${rivers.failed} FAILED` : ""}`,
+      );
+    }
     for (const [name, poll] of [
       ["NGED", pollNgedPowerCuts],
       ["UKPN", pollUkpnPowerCuts],

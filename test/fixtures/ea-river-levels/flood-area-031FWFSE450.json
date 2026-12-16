@@ -1,0 +1,41 @@
+{ 
+  "@context" : "http://environment.data.gov.uk/flood-monitoring/meta/context.jsonld" ,
+  "meta" : { 
+    "publisher" : "Environment Agency" ,
+    "licence" : "http://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" ,
+    "documentation" : "http://environment.data.gov.uk/flood-monitoring/doc/reference" ,
+    "version" : "0.9" ,
+    "comment" : "Status: Beta service" ,
+    "hasFormat" : [ "http://environment.data.gov.uk/flood-monitoring/id/floodAreas/031FWFSE450.rdf", "http://environment.data.gov.uk/flood-monitoring/id/floodAreas/031FWFSE450.ttl", "http://environment.data.gov.uk/flood-monitoring/id/floodAreas/031FWFSE450.html" ]
+  }
+   ,
+  "items" : { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/floodAreas/031FWFSE450" ,
+    "county" : "Worcestershire" ,
+    "description" : "River Severn in South Worcester" ,
+    "eaAreaName" : "West Midlands" ,
+    "envelope" : { 
+      "lowerCorner" : { 
+        "x" : 384280 ,
+        "y" : 252630
+      }
+       ,
+      "upperCorner" : { 
+        "x" : 385346 ,
+        "y" : 254862
+      }
+    }
+     ,
+    "floodWatchArea" : "http://environment.data.gov.uk/flood-monitoring/id/floodAreas/031WAF108" ,
+    "fwdCode" : "031FWFSE450" ,
+    "label" : "River Severn in South Worcester" ,
+    "lat" : 52.18092 ,
+    "long" : -2.22459 ,
+    "notation" : "031FWFSE450" ,
+    "polygon" : "http://environment.data.gov.uk/flood-monitoring/id/floodAreas/031FWFSE450/polygon" ,
+    "quickDialNumber" : "309069" ,
+    "riverOrSea" : "River Severn" ,
+    "type" : [ "http://environment.data.gov.uk/flood-monitoring/def/core/FloodArea", "http://environment.data.gov.uk/flood-monitoring/def/core/FloodWarningArea" ]
+  }
+}
+
