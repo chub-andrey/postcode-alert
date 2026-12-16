@@ -6,6 +6,7 @@ import { checkFeeds } from "../src/maintainer/feed-alerts.js";
 import { checkFloodOutlines } from "../src/maintainer/flood-outlines.js";
 import { problemReporter } from "../src/maintainer/problems.js";
 import {
+  monthlyEntitlementsReminder,
   monthlyFloodArchiveReminder,
   monthlyRadioCheck,
 } from "../src/maintainer/monthly.js";
@@ -285,5 +286,24 @@ describe("monthlyFloodArchiveReminder", () => {
     expect(box.sent).toEqual([
       "🕘 The flood history archive ends on 2026-05-31; the Environment Agency has likely published a newer one. Update with: npm run flood-history",
     ]);
+  });
+});
+
+describe("monthlyEntitlementsReminder", () => {
+  it("reminds monthly from 1 April until the amounts are updated", async () => {
+    const box = inbox();
+    expect(
+      await monthlyEntitlementsReminder(db, box.send, "2027-04-01", NOW),
+    ).toBe("not_due");
+    const april = new Date("2027-04-01T09:00:00Z");
+    expect(
+      await monthlyEntitlementsReminder(db, box.send, "2027-04-01", april),
+    ).toBe("sent");
+    expect(
+      await monthlyEntitlementsReminder(db, box.send, "2027-04-01", april),
+    ).toBe("not_due");
+    expect(box.sent[0]).toMatch(
+      /^💷 The amounts users are told about are for 2026\/27 and were due for a check on 2027-04-01\.\n.*src\/entitlements\.ts\./,
+    );
   });
 });

@@ -53,3 +53,12 @@ export function radioCheckFailedMessage(error: string): string {
 export function floodArchiveMessage(coversTo: string): string {
   return `🕘 The flood history archive ends on ${coversTo}; the Environment Agency has likely published a newer one. Update with: npm run flood-history`;
 }
+
+export function entitlementsMessage(year: string, validUntil: string): string {
+  return [
+    `💷 The amounts users are told about are for ${year} and were due for a check on ${validUntil}.`,
+    "Check Ofgem's power cut payments (Guaranteed Standards table) and the Cold Weather Payment season, then update src/entitlements.ts.",
+    "https://www.ofgem.gov.uk/information-consumers/check-if-you-can-get-payment-power-cut",
+    "https://www.gov.uk/cold-weather-payment",
+  ].join("\n");
+}

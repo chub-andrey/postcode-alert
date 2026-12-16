@@ -1,5 +1,7 @@
 import type pg from "pg";
+import { ENTITLEMENTS } from "../entitlements.js";
 import {
+  entitlementsMessage,
   floodArchiveMessage,
   radioCheckFailedMessage,
   radioCheckMessage,
@@ -86,6 +88,37 @@ export async function monthlyFloodArchiveReminder(
   }
   await db.query(
     `INSERT INTO maintenance_runs (name, last_run_at) VALUES ('flood_archive', $1)
+     ON CONFLICT (name) DO UPDATE SET last_run_at = $1`,
+    [now],
+  );
+  return "sent";
+}
+
+/**
+ * Once a month after `validUntil` (1 April), reminds the maintainer to check the amounts in
+ * src/entitlements.ts: Ofgem's power cut payments change every April, and the Cold Weather
+ * Payment season dates every year.
+ */
+export async function monthlyEntitlementsReminder(
+  db: pg.ClientBase,
+  send: MaintainerSend,
+  validUntil: string = ENTITLEMENTS.validUntil,
+  now: Date = new Date(),
+): Promise<"sent" | "not_due"> {
+  if (now.getTime() < Date.parse(`${validUntil}T00:00:00Z`)) return "not_due";
+  const last = await db.query<{ last_run_at: Date }>(
+    "SELECT last_run_at FROM maintenance_runs WHERE name = 'entitlements'",
+  );
+  const lastRun = last.rows[0]?.last_run_at;
+  if (lastRun && now.getTime() - lastRun.getTime() < MONTH_MS) return "not_due";
+  try {
+    await send(entitlementsMessage(ENTITLEMENTS.year, validUntil));
+  } catch (err) {
+    console.warn("Could not message the maintainer:", err);
+    return "not_due";
+  }
+  await db.query(
+    `INSERT INTO maintenance_runs (name, last_run_at) VALUES ('entitlements', $1)
      ON CONFLICT (name) DO UPDATE SET last_run_at = $1`,
     [now],
   );

@@ -67,6 +67,10 @@ The bot sets its own description, about text and command menu on start. It also 
 
 Each postcode card, `/status`, power cut alerts and Severe Flood Warnings name the local BBC station to tune to if the internet or power goes down, with its FM frequency. The station comes from the place postcodes.io gives (county or district, see `src/radio/stations.ts`); the frequency is that station's transmitter with the strongest signal at the postcode, from Ofcom's transmitter list saved in `src/radio/transmitters.ts`. Run `npm run radio:check` about once a month to compare it with Ofcom's current list, and `npm run radio:check -- --write` to update it. Contains Ofcom data © Ofcom, under the Open Government Licence.
 
+### What to do
+
+Alerts carry short "what to do" advice from official pages (GOV.UK, Environment Agency, Met Office, Ofgem, NHS, Defra), linked to the page it comes from: flood advice per level and "After a flood" when a warning is removed; Met Office level guidance, with advice per weather type for amber and red; what to do in a power cut, getting ready for a planned one, and compensation once a fault has lasted 12 hours; air pollution advice for High and Very High. All texts are in `src/messages/advice.ts`. Amounts that change every year are in `src/entitlements.ts`; the bot reminds the maintainer to check them after 1 April.
+
 ### River levels in flood messages
 
 Flood Alerts and Warnings include the latest reading from the Environment Agency gauge on the flood area's own river nearest the area, with its trend over the last hour and its usual range, e.g. "📏 River Severn at Diglis: 3.10 m and rising, above its usual 0.55–2.80 m, reading at 22:51." The gauge is looked up once a month per area and the reading refreshed every round while a warning is in force, so a message never waits for EA. No line when the river has no EA gauge nearby (coastal areas, rivers gauged by Natural Resources Wales) or the reading is over two hours old.

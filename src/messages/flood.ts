@@ -4,6 +4,7 @@
 // Our own per-level advice is planned (SPEC, out of MVP), once checked against GOV.UK.
 import type { RiverLevel } from "../ingest/ea-river-levels.js";
 import type { RadioTip } from "../radio/radio.js";
+import { AFTER_FLOOD, FLOOD_ADVICE } from "./advice.js";
 import { radioLine } from "./radio.js";
 
 export type FloodSeverity =
@@ -96,7 +97,39 @@ export function floodMessage(to: Recipient, items: FloodItem[]): string {
     (i) => !i.ended && i.severity === "severe_flood_warning",
   );
   const radio = severe ? radioLine(to.radio ?? null) : null;
-  return [text, ...(radio ? [radio] : []), SOURCE].join("\n\n");
+  return [text, ...advice(items), ...(radio ? [radio] : []), SOURCE].join(
+    "\n\n",
+  );
+}
+
+/**
+ * What to do, once per message, for the most serious item that is new or raised (always for
+ * a Severe Flood Warning); "After a flood" when a Flood Warning or Severe Flood Warning is
+ * removed. Otherwise, while a warning is in force, the GOV.UK link alone.
+ */
+function advice(items: FloodItem[]): string[] {
+  const blocks: string[] = [];
+  const fresh = items
+    .filter(
+      (i) =>
+        !i.ended &&
+        (i.severity === "severe_flood_warning" ||
+          !i.previousSeverity ||
+          RANK[i.severity] > RANK[i.previousSeverity]),
+    )
+    .sort((a, b) => RANK[b.severity] - RANK[a.severity])[0];
+  if (fresh) blocks.push(FLOOD_ADVICE[fresh.severity]);
+  else if (items.some((i) => !i.ended))
+    blocks.push(`ℹ️ What to do in a flood: ${HELP_URL}`);
+  const afterWarning = items.some(
+    (i) =>
+      i.ended &&
+      [i.severity, i.previousSeverity].some(
+        (s) => s === "flood_warning" || s === "severe_flood_warning",
+      ),
+  );
+  if (afterWarning) blocks.push(AFTER_FLOOD);
+  return blocks;
 }
 
 function itemText(item: FloodItem, where: string | null): string {
@@ -131,10 +164,6 @@ function itemText(item: FloodItem, where: string | null): string {
     lines.push("");
   }
   if (item.river) lines.push(riverLevelLine(item.river), "");
-  lines.push(
-    `Who to call: ${FLOODLINE}`,
-    map,
-    `ℹ️ What to do in a flood: ${HELP_URL}`,
-  );
+  lines.push(`Who to call: ${FLOODLINE}`, map);
   return lines.join("\n");
 }
