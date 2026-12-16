@@ -24,12 +24,12 @@ export const BOT_COMMANDS = [
 
 export const text = {
   welcome:
-    "Hello! I send alerts about emergencies that affect your postcodes: floods now, more soon.\n\n" +
+    "Hello! I send alerts about emergencies that affect your postcodes: floods, severe weather, power cuts and air pollution.\n\n" +
     "Send me a postcode to start, e.g. SW1A 1AA.",
   help:
     "Send a postcode to add it (up to 5). I'll ask what to call it, e.g. Home or Mum.\n\n" +
     "/status – what's happening at your postcodes now\n/support – what help you can get (power cut payments, after a flood)\n/list – your postcodes\n/remove – stop alerts for one postcode\n/delete – delete all your data\n\n" +
-    "I only message you when something affects your postcodes.",
+    "I only message you when something affects your postcodes, and once a month if all has been quiet, so you know I am still watching.",
   askLabel: (postcode: string) =>
     `${postcode}: found. What should I call it? Send a short name, e.g. Home, Mum or Work.`,
   cancelled: "OK, cancelled.",

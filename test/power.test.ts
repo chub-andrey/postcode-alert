@@ -269,6 +269,31 @@ describe("notifyPowerCuts", () => {
     );
   });
 
+  it("does not say power is back when planned work drops off the list before it began", async () => {
+    await subscribe("SY8 4EJ");
+    const early = new Date("2026-12-16T07:00:00Z"); // the work starts at 09:00
+    await feed(PLANNED);
+    await notify(early);
+    for (let i = 0; i < 3; i++) await feed();
+
+    const [message] = (await notify(new Date("2026-12-16T07:30:00Z"))).sent;
+    expect(message!.text).toMatch(
+      /^🔧 Planned power cut no longer listed — Home \(SY8 4EJ\)\nThe planned work from 09:00 today no longer lists your postcode\. It may have been cancelled or moved: check with your network operator\./,
+    );
+    expect(message!.text).not.toContain("Power should be back");
+  });
+
+  it("says power should be back when planned work that began is over", async () => {
+    await subscribe("SY8 4EJ");
+    await feed(PLANNED);
+    await notify(NOW);
+    for (let i = 0; i < 3; i++) await feed();
+
+    expect((await notify(NOW)).sent[0]!.text).toMatch(
+      /^✅ Power should be back — Home \(SY8 4EJ\)\nThe planned power cut no longer lists/,
+    );
+  });
+
   it("lets a fault through quiet hours but holds planned work until morning", async () => {
     const quiet: [string, string] = ["22:00", "07:00"];
     const faultChat = await subscribe("B37 7JL", quiet);

@@ -59,7 +59,11 @@ async function lookup(input: string): Promise<PostcodeLookup> {
     outcode: postcode.split(" ")[0]!,
     latitude: 51.50101,
     longitude: -0.141563,
-    country: postcode.startsWith("CF") ? "Wales" : "England",
+    country: postcode.startsWith("CF")
+      ? "Wales"
+      : postcode.startsWith("BT")
+        ? "Northern Ireland"
+        : "England",
     region: postcode.startsWith("SW1A") ? "London" : null,
     adminCounty: null,
     adminDistrict: null,
@@ -125,6 +129,18 @@ describe("BotLogic", () => {
     expect(pressed.edit).toBeNull(); // the alert stays; only its button goes
     expect(pressed.reply?.text).toContain("Flood Re helps insurers");
     expect(pressed.reply?.text).toBe((await logic.support("9")).text);
+  });
+
+  it("points Northern Ireland to NIE Networks, not to Ofgem or GOV.UK benefits", async () => {
+    const logic = bot();
+    await logic.text("7", "BT1 1AA");
+    await logic.text("7", "Home");
+    const text = (await logic.support("7")).text;
+    expect(text).toContain("NIE Networks");
+    expect(text).not.toContain("ofgem.gov.uk");
+    expect(text).not.toContain("Cold Weather Payment");
+    expect(text).not.toContain("Help after a flood:");
+    expect((await logic.support("6")).text).not.toContain("NIE Networks");
   });
 
   it("leaves out flood help and the Cold Weather Payment where they do not apply", async () => {

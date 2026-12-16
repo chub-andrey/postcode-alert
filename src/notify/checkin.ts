@@ -37,13 +37,18 @@ interface Row {
 
 export async function notifyCheckIns(
   db: pg.ClientBase,
-  options: { channels: Record<string, Channel>; now?: Date },
+  options: {
+    channels: Record<string, Channel>;
+    now?: Date;
+    /** Feeds this bot polls; others (e.g. Met Office with no key) are not waited for. */
+    feeds?: string[];
+  },
 ): Promise<CheckInResult> {
   const now = options.now ?? new Date();
   const result: CheckInResult = { sent: 0, held: 0, failed: 0 };
   const hour = Number(ukHour.format(now));
   if (hour < DAYTIME[0] || hour >= DAYTIME[1]) return result;
-  if (!(await allFeedsWorking(db))) return result;
+  if (!(await allFeedsWorking(db, options.feeds))) return result;
 
   const due = await db.query<Row>(
     `SELECT u.id AS user_id, u.channel, u.channel_user_id,
@@ -75,12 +80,15 @@ export async function notifyCheckIns(
 }
 
 /** Every feed we poll has been polled, and none is down (see src/maintainer/feed-alerts.ts). */
-async function allFeedsWorking(db: pg.ClientBase): Promise<boolean> {
+async function allFeedsWorking(
+  db: pg.ClientBase,
+  polled?: string[],
+): Promise<boolean> {
   const rows = await db.query<{ source: string; down: boolean }>(
     `SELECT source, down_alerted_at IS NOT NULL OR consecutive_failures > 0 AS down
      FROM feed_health`,
   );
-  return FEEDS.filter((f) => f.staleMs !== Infinity).every((f) =>
-    rows.rows.some((r) => r.source === f.source && !r.down),
-  );
+  return FEEDS.filter(
+    (f) => f.staleMs !== Infinity && (!polled || polled.includes(f.source)),
+  ).every((f) => rows.rows.some((r) => r.source === f.source && !r.down));
 }

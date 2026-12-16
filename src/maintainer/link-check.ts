@@ -89,6 +89,10 @@ export const ADVICE_SOURCES: AdviceSource[] = [
     phrases: ["asthma action plan", "physically demanding", "doctor or nurse"],
   },
   {
+    url: "https://www.nienetworks.co.uk/power-cuts/help",
+    phrases: ["03457 643 643"],
+  },
+  {
     url: "https://www.gov.uk/cold-weather-payment",
     phrases: ["£25", "7 consecutive days", "paid automatically"],
   },
