@@ -4,6 +4,7 @@ import type { PostcodeStatus } from "../status.js";
 import { floodSeverityName } from "./flood.js";
 import { when } from "./power.js";
 import { radioLine } from "./radio.js";
+import { WARNINGS_URL } from "./weather.js";
 
 const BAND_NAMES = {
   low: "Low",
@@ -25,6 +26,7 @@ export function statusMessage(s: PostcodeStatus, now: Date): string {
     ],
     [
       `🌦 Weather: ${weather(s.weather, now)}`,
+      `🗺 Met Office warnings map: ${WARNINGS_URL}`,
       updated(f.weatherCheckedAt, "", f.nextWeatherCheckAt, now),
     ],
     !s.power.feed && s.power.cuts.length === 0

@@ -111,6 +111,7 @@ describe("/status summary", () => {
         "🕒 Updated 13:57 · next about 14:02",
         "",
         "🌦 Weather: no Met Office warnings.",
+        "🗺 Met Office warnings map: https://weather.metoffice.gov.uk/warnings-and-advice/uk-warnings",
         // Polled every 2 minutes: the next poll (13:59) is already due, so no time is promised.
         "🕒 Updated 13:57",
         "",
@@ -162,7 +163,7 @@ describe("/status summary", () => {
       statusMessage((await postcodeStatus(db, ids[0]!, userId, NOW))!, NOW);
 
     expect(await status()).toContain(
-      "🌦 Weather: Amber warning of wind, from 06:00 tomorrow until 21:00 tomorrow.\n",
+      "🌦 Weather: Amber warning of wind, from 06:00 tomorrow until 21:00 tomorrow.\n🗺 Met Office warnings map: https://weather.metoffice.gov.uk/warnings-and-advice/uk-warnings\n",
     );
     await recordFailure(db, "met_office", new Error("HTTP 403"));
     expect(await status()).toContain(
