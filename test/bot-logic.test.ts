@@ -87,6 +87,8 @@ describe("BotLogic", () => {
         "ℹ️ Get ready: https://www.gov.uk/prepare-for-flooding",
         "",
         "Right now: no flood warnings or alerts in force here.",
+        "",
+        "🌫 Air quality: no forecast yet. I'll tell you if it's forecast High.",
       ].join("\n"),
     );
     expect((await logic.list("1")).text).toBe(
@@ -127,7 +129,7 @@ describe("BotLogic", () => {
     const { reply } = await logic.text("1", "Home");
 
     expect(reply.text).toMatch(
-      /\n\nRight now: Flood Warning in force — Tidal Thames at Westminster\.\nDetails in the next message\.$/,
+      /\n\nRight now: Flood Warning in force — Tidal Thames at Westminster\.\nDetails in the next message\.\n/,
     );
   });
 
