@@ -18,6 +18,10 @@ export async function sendTo(
   }
   try {
     await channel.send(to.channel_user_id, text);
+    await db.query(
+      "UPDATE users SET last_pushed_at = now() WHERE channel = $1 AND channel_user_id = $2",
+      [to.channel, to.channel_user_id],
+    );
     return "sent";
   } catch (err) {
     if (err instanceof RecipientGoneError) {
