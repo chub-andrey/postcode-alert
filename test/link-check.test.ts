@@ -82,6 +82,36 @@ describe("monthlyLinkCheck", () => {
     await db?.end();
   });
 
+  it("tries again the next day when the report could not be sent", async () => {
+    await db.query("TRUNCATE maintenance_runs");
+    let calls = 0;
+    const failing = async () => {
+      calls++;
+      throw new Error("Telegram down");
+    };
+    const now = new Date("2026-12-17T10:00:00Z");
+    expect(await monthlyLinkCheck(db, failing, now, fakeWeb())).toBe("not_due");
+    expect(
+      await monthlyLinkCheck(
+        db,
+        failing,
+        new Date("2026-12-17T10:05:00Z"),
+        fakeWeb(),
+      ),
+    ).toBe("not_due");
+    expect(calls).toBe(1); // not every round
+    const ok = async () => {};
+    expect(
+      await monthlyLinkCheck(
+        db,
+        ok,
+        new Date("2026-12-18T10:00:00Z"),
+        fakeWeb(),
+      ),
+    ).toBe("ran");
+    await db.query("TRUNCATE maintenance_runs");
+  });
+
   it("reports once a month, including when all is well", async () => {
     const sent: string[] = [];
     const send = async (t: string) => {

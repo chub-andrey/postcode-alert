@@ -117,15 +117,26 @@ export async function notifyFloods(
       continue;
     }
 
-    const items = await Promise.all(
-      toSend.map(async (r) => ({
-        ...toItem(r),
-        river:
-          r.status === "active"
-            ? await riverLevelFor(db, r.source_id, now)
-            : null,
-      })),
-    );
+    let items: FloodItem[];
+    try {
+      items = await Promise.all(
+        toSend.map(async (r) => ({
+          ...toItem(r),
+          river:
+            r.status === "active"
+              ? await riverLevelFor(db, r.source_id, now)
+              : null,
+        })),
+      );
+    } catch (err) {
+      // One odd warning must not stop the others: count it as failed, retried next round.
+      console.error(
+        `Flood messages for subscription ${first.subscription_id} skipped:`,
+        err,
+      );
+      result.failed++;
+      continue;
+    }
     const outcome = await sendTo(
       db,
       options.channels,

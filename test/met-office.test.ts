@@ -360,6 +360,23 @@ describe("notifyWeather", () => {
     expect((await notify()).sent).toEqual([]);
   });
 
+  it("skips a warning it cannot read, and still sends the others", async () => {
+    const home = await subscribe();
+    await publish(
+      warning(),
+      warning({ warningId: "7f9b2c1e-0000-4000-8000-000000000002" }),
+    );
+    // As if a new level appeared in our own data: the first warning becomes unreadable.
+    await db.query(
+      "UPDATE events SET severity = 'purple' WHERE source_id LIKE '%0001'",
+    );
+
+    const result = await notify();
+
+    expect(result.failed).toBe(1);
+    expect(result.sent.map((m) => m.to)).toEqual([home]);
+  });
+
   it("says what changed in a new version, and when the level goes up", async () => {
     await subscribe();
     await publish(warning());

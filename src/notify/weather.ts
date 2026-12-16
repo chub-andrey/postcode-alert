@@ -85,7 +85,15 @@ export async function notifyWeather(
 
   const result: NotifyResult = { sent: 0, held: 0, failed: 0 };
   for (const row of rows.rows) {
-    const decision = decide(row, now);
+    let decision: ReturnType<typeof decide>;
+    try {
+      decision = decide(row, now);
+    } catch (err) {
+      // One odd warning must not stop the others: count it as failed, retried next round.
+      console.error(`Weather warning ${row.event_id} skipped:`, err);
+      result.failed++;
+      continue;
+    }
     if (decision === null) continue;
     if (decision === "silent") {
       await record(db, row, ENDED);

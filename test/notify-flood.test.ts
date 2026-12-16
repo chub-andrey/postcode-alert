@@ -219,6 +219,17 @@ describe("notifyFloods", () => {
     expect(removed.sent[0]!.text).not.toContain("ℹ️ What to do in a flood");
   });
 
+  it("does not crash on a warning it cannot read: counts it as failed and retries", async () => {
+    const home = await subscribe();
+    await syncEvents(db, "ea_flood", [warning(WARNING_AREA, "flood_warning")]);
+    await db.query("UPDATE events SET severity = 'purple'");
+
+    expect(await notify()).toMatchObject({ failed: 1, sent: [] });
+
+    await db.query("UPDATE events SET severity = 'flood_warning'");
+    expect((await notify()).sent.map((m) => m.to)).toEqual([home]);
+  });
+
   it("puts the What help can I get? button under the alert", async () => {
     await subscribe();
     await syncEvents(db, "ea_flood", [warning(WARNING_AREA, "flood_warning")]);
