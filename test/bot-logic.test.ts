@@ -138,6 +138,24 @@ describe("BotLogic", () => {
     );
   });
 
+  it("records whether postcodes.io works, for the maintainer's alerts", async () => {
+    const health = async () =>
+      (
+        await db.query(
+          "SELECT consecutive_failures FROM feed_health WHERE source = 'postcodes_io'",
+        )
+      ).rows;
+    await db.query("DELETE FROM feed_health");
+    const logic = bot();
+
+    await logic.text("1", "hello"); // not a postcode: postcodes.io never asked
+    expect(await health()).toEqual([]);
+    await logic.text("1", "down");
+    expect(await health()).toEqual([{ consecutive_failures: 1 }]);
+    await logic.text("1", "SW1A 1AA");
+    expect(await health()).toEqual([{ consecutive_failures: 0 }]);
+  });
+
   it("explains postcodes it cannot add", async () => {
     const logic = bot();
     expect((await logic.text("1", "hello")).reply.text).toMatch(

@@ -11,6 +11,8 @@ export interface TelegramBotOptions {
   pool: pg.Pool;
   /** Called after something changed that may make alerts due (a postcode was added). */
   onSubscriptionsChanged: () => void;
+  /** Called when handling an update failed (the person got no reply). */
+  onError?: (err: unknown) => void;
 }
 
 export function createTelegramBot(options: TelegramBotOptions): Bot {
@@ -89,7 +91,10 @@ export function createTelegramBot(options: TelegramBotOptions): Bot {
         .catch(() => {});
   });
 
-  bot.catch((err) => console.error("Bot update failed:", err.error));
+  bot.catch((err) => {
+    console.error("Bot update failed:", err.error);
+    options.onError?.(err.error);
+  });
   return bot;
 }
 

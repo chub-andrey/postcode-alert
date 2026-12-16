@@ -3,6 +3,8 @@ import type pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { recordFailure, recordSuccess } from "../src/ingest/feed-health.js";
 import { checkFeeds } from "../src/maintainer/feed-alerts.js";
+import { checkFloodOutlines } from "../src/maintainer/flood-outlines.js";
+import { problemReporter } from "../src/maintainer/problems.js";
 import { monthlyRadioCheck } from "../src/maintainer/monthly.js";
 import { radioChanges } from "../src/radio/check.js";
 import { parseOfcomFm, type Transmitter } from "../src/radio/ofcom.js";
@@ -20,7 +22,9 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  await db.query("TRUNCATE feed_health, maintenance_runs");
+  await db.query(
+    "TRUNCATE feed_health, maintenance_runs, events, flood_areas CASCADE",
+  );
 });
 
 const NOW = new Date("2026-12-17T10:00:00Z");
@@ -93,6 +97,18 @@ describe("checkFeeds", () => {
     await checkFeeds(db, box.send, NOW);
 
     expect(box.sent[0]).toMatch(/^⚠️ Feed down: Met Office weather warnings\n/);
+  });
+
+  it("reports postcodes.io after failed lookups, but never as quiet", async () => {
+    await worked("postcodes_io", minutesAgo(60 * 24 * 7)); // nobody added a postcode for a week
+    const box = inbox();
+    await checkFeeds(db, box.send, NOW);
+    expect(box.sent).toEqual([]);
+
+    for (let i = 0; i < 3; i++)
+      await recordFailure(db, "postcodes_io", new Error("timed out"));
+    await checkFeeds(db, box.send, NOW);
+    expect(box.sent[0]).toMatch(/^⚠️ Feed down: postcodes.io lookups\n/);
   });
 
   it("tries again next round when the message could not be sent", async () => {
@@ -189,5 +205,64 @@ describe("monthlyRadioCheck", () => {
     expect(await monthlyRadioCheck(db, box.send, tomorrow, excerpt)).toBe(
       "ran",
     );
+  });
+});
+
+describe("problemReporter", () => {
+  it("sends the same kind of problem at most once an hour", async () => {
+    const box = inbox();
+    let clock = NOW.getTime();
+    const report = problemReporter(box.send, () => clock);
+
+    await report("round", "crash 1");
+    await report("round", "crash 2");
+    await report("sends", "sends failed");
+    clock += 61 * 60_000;
+    await report("round", "crash 3");
+
+    expect(box.sent).toEqual(["crash 1", "sends failed", "crash 3"]);
+  });
+
+  it("never throws, and tries again if the message did not go", async () => {
+    const report = problemReporter(inbox(true).send);
+    await expect(report("round", "crash")).resolves.toBeUndefined();
+  });
+});
+
+describe("checkFloodOutlines", () => {
+  async function warningSeen(areaId: string, at: Date) {
+    await db.query(
+      `INSERT INTO events (source, source_id, type, severity, title, raw, first_seen_at)
+       VALUES ('ea_flood', $1, 'flood', 'flood_warning', 'Flood warning', '{}', $2)`,
+      [areaId, at],
+    );
+  }
+
+  it("reports a warning nobody can get because its area has no outline", async () => {
+    await warningSeen("063FWT23WestminC", minutesAgo(45));
+    await warningSeen("064WAF28Recent", minutesAgo(5)); // may still be fetched
+    const box = inbox();
+
+    const missing = await checkFloodOutlines(
+      db,
+      problemReporter(box.send),
+      NOW,
+    );
+
+    expect(missing).toEqual(["063FWT23WestminC"]);
+    expect(box.sent).toEqual([
+      "⚠️ No outline for flood area 063FWT23WestminC after 30 minutes: nobody can get these warnings until it is fetched.",
+    ]);
+  });
+
+  it("is quiet when every outline is there", async () => {
+    await warningSeen("063FWT23WestminC", minutesAgo(45));
+    await db.query(
+      `INSERT INTO flood_areas (id, label, kind, geometry)
+       VALUES ('063FWT23WestminC', 'Test', 'warning', ST_GeomFromText('POINT(-0.14 51.5)', 4326)::geography)`,
+    );
+    expect(
+      await checkFloodOutlines(db, problemReporter(inbox().send), NOW),
+    ).toEqual([]);
   });
 });

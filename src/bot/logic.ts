@@ -15,6 +15,8 @@ import {
   findOrCreateUser,
   listSubscriptions,
 } from "../subscriptions.js";
+import { recordFailure, recordSuccess } from "../ingest/feed-health.js";
+import { SOURCE as POSTCODES_SOURCE } from "../postcodes-io.js";
 
 // The bot's conversation, independent of Telegram: takes what the person did, returns what
 // to say. The Telegram layer (telegram-bot.ts) only translates updates and replies.
@@ -98,9 +100,13 @@ export class BotLogic {
     let result: PostcodeLookup;
     try {
       result = await this.lookup(message);
-    } catch {
+    } catch (err) {
+      await recordFailure(this.db, POSTCODES_SOURCE, err);
       return { reply: { text: text.lookupFailed }, added: false };
     }
+    // "invalid" is decided before any request: it says nothing about postcodes.io.
+    if (result.status !== "invalid")
+      await recordSuccess(this.db, POSTCODES_SOURCE);
     switch (result.status) {
       case "invalid":
         return { reply: { text: text.invalidPostcode }, added: false };

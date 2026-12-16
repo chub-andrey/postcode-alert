@@ -5,6 +5,9 @@ import { normalisePostcode } from "./postcode.js";
 
 const BASE_URL = "https://api.postcodes.io";
 
+/** Feed health name for postcodes.io (see src/feeds.ts). */
+export const SOURCE = "postcodes_io";
+
 // Give up on postcodes.io after this long, so a stalled request cannot hang a reply.
 const DEFAULT_TIMEOUT_MS = 5000;
 

@@ -2,6 +2,7 @@ import { SOURCE as AQ_SOURCE } from "./ingest/defra-air-quality.js";
 import { SOURCE as FLOOD_SOURCE } from "./ingest/ea-flood.js";
 import { SOURCE as WEATHER_SOURCE } from "./ingest/met-office-warnings.js";
 import { POWER_OPERATORS } from "./power-operators.js";
+import { SOURCE as POSTCODES_SOURCE } from "./postcodes-io.js";
 
 // Every data source the bot polls, with how long it may go without a successful fetch
 // before it counts as down (a few missed polls, so one blip is not an outage).
@@ -33,6 +34,8 @@ export const FEEDS: Feed[] = [
     name: "DEFRA air quality forecast",
     staleMs: 3 * 3_600_000,
   },
+  // Called only when someone adds a postcode: down after failures, never stale.
+  { source: POSTCODES_SOURCE, name: "postcodes.io lookups", staleMs: Infinity },
 ];
 
 export function staleMs(source: string): number {

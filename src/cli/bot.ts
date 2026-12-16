@@ -19,6 +19,8 @@ import { SOURCE as WEATHER_SOURCE } from "../ingest/met-office-warnings.js";
 import { notifyWeather } from "../notify/weather.js";
 import { checkFeeds, type MaintainerSend } from "../maintainer/feed-alerts.js";
 import { monthlyRadioCheck } from "../maintainer/monthly.js";
+import { checkFloodOutlines } from "../maintainer/flood-outlines.js";
+import { problemReporter } from "../maintainer/problems.js";
 import { WEATHER_POLL_MS } from "../status.js";
 import { notifyAirQuality } from "../notify/air-quality.js";
 import { notifyFloods } from "../notify/flood.js";
@@ -63,7 +65,13 @@ let queue: Promise<void> = Promise.resolve();
 function serially(task: () => Promise<void>): void {
   queue = queue
     .then(task)
-    .catch((err: unknown) => console.error("Round crashed:", err));
+    .catch((err: unknown) =>
+      report("round", `⚠️ Bot round crashed: ${errorText(err)}`),
+    );
+}
+
+function errorText(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
 }
 
 const bot = createTelegramBot({
@@ -71,6 +79,11 @@ const bot = createTelegramBot({
   pool,
   // A new postcode may already be under a warning: send it now, not in 5 minutes.
   onSubscriptionsChanged: () => serially(sendDue),
+  onError: (err) =>
+    void report(
+      "update",
+      `⚠️ The bot could not answer someone: ${errorText(err)}`,
+    ),
 });
 const channels = { telegram: telegramChannel(bot.api) };
 
@@ -79,6 +92,11 @@ const toMaintainer: MaintainerSend = async (text) => {
   console.log(`${clock()}  To maintainer: ${text.split("\n")[0]}`);
   if (maintainerChat) await channels.telegram.send(maintainerChat, text);
 };
+const report = problemReporter(toMaintainer);
+
+process.on("unhandledRejection", (err) => {
+  void report("unhandled", `⚠️ Unexpected error in the bot: ${errorText(err)}`);
+});
 
 async function sendDue(): Promise<void> {
   const client = await pool.connect();
@@ -92,6 +110,12 @@ async function sendDue(): Promise<void> {
       if (r.sent + r.held + r.failed > 0) {
         console.log(
           `${clock()}  ${what}: ${r.sent} sent, ${r.held} held for quiet hours, ${r.failed} failed`,
+        );
+      }
+      if (r.failed > 0) {
+        await report(
+          "sends",
+          `⚠️ ${what}: ${r.failed} could not be sent; they will be retried. See the bot log.`,
         );
       }
     }
@@ -125,6 +149,7 @@ async function round(): Promise<void> {
     }
     console.log(`${clock()}  Met Office warnings: ${weatherReport}`);
     await checkFeeds(client, toMaintainer);
+    await checkFloodOutlines(client, report);
     await monthlyRadioCheck(client, toMaintainer);
     await recheckUnknownFloodStatus(client);
     await fillMissingPlaces(client);
