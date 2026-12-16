@@ -7,6 +7,8 @@ import {
 import { SOURCE as FLOOD_SOURCE } from "./ingest/ea-flood.js";
 import { SOURCE as NGED_SOURCE } from "./ingest/nged-power-cuts.js";
 import { POWER_OPERATORS } from "./power-operators.js";
+import type { RadioTip } from "./radio/radio.js";
+import { radioForSubscription } from "./radio/subscription-radio.js";
 import { type ActiveFlood, activeFloodsFor } from "./notify/flood.js";
 import type { FloodStatus } from "./subscriptions.js";
 import { parseUkLocalTime as ukLocal } from "./time.js";
@@ -61,6 +63,7 @@ export interface PostcodeStatus {
   };
   /** issuedAt: when Defra issued the forecast we hold. */
   air: { feedOk: boolean; days: AirDayNow[]; issuedAt: Date | null };
+  radio: RadioTip | null;
   /** When we last fetched each source successfully, and when we expect to next. */
   freshness: {
     floodsCheckedAt: Date | null;
@@ -185,6 +188,7 @@ export async function postcodeStatus(
       days,
       issuedAt: point?.issued_at ?? null,
     },
+    radio: await radioForSubscription(db, subscriptionId),
     freshness: {
       floodsCheckedAt: checkedAt(FLOOD_SOURCE),
       // The oldest of the operators' last checks: no part is older than this.

@@ -23,7 +23,8 @@
     "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts",
     "try": "tsx --env-file-if-exists=.env src/cli/try.ts",
     "poll": "tsx --env-file-if-exists=.env src/cli/poll.ts",
-    "bot": "tsx --env-file-if-exists=.env src/cli/bot.ts"
+    "bot": "tsx --env-file-if-exists=.env src/cli/bot.ts",
+    "radio:check": "tsx src/cli/radio-check.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

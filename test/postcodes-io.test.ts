@@ -38,6 +38,7 @@ describe("lookupPostcode", () => {
       longitude: -0.141563,
       country: "England",
       region: "London",
+      adminCounty: null,
       adminDistrict: "Westminster",
     });
   });

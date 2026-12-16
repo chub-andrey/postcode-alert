@@ -48,6 +48,7 @@ async function fakeLookup(input: string): Promise<PostcodeLookup> {
     longitude: -0.1416,
     country: "England",
     region: "London",
+    adminCounty: null,
     adminDistrict: null,
   };
 }

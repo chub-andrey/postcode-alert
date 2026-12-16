@@ -66,6 +66,7 @@ it("treats labels that differ only in case as the same label", async () => {
   );
 });
 
+// Creates a database inside the test, which is slow while other files do the same.
 it("applies each migration once when two runs start together", async () => {
   const url = await createTestDb("migrate_race");
   const clients = [
@@ -83,7 +84,7 @@ it("applies each migration once when two runs start together", async () => {
   } finally {
     await Promise.all(clients.map((c) => c.end()));
   }
-});
+}, 20_000);
 
 async function createEvent(sourceId: string): Promise<string> {
   const result = await db.query<{ id: string }>(

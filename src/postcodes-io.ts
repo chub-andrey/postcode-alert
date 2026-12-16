@@ -17,6 +17,7 @@ export type PostcodeLookup =
       longitude: number;
       country: string;
       region: string | null;
+      adminCounty: string | null;
       adminDistrict: string | null;
     }
   | {
@@ -39,6 +40,7 @@ interface LookupResult {
   longitude: number | null;
   country: string;
   region: string | null;
+  admin_county: string | null;
   admin_district: string | null;
 }
 
@@ -76,6 +78,7 @@ export async function lookupPostcode(
       longitude: found.longitude,
       country: found.country,
       region: found.region,
+      adminCounty: found.admin_county,
       adminDistrict: found.admin_district,
     };
   }

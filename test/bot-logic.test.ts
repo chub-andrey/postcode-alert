@@ -60,7 +60,8 @@ async function lookup(input: string): Promise<PostcodeLookup> {
     latitude: 51.50101,
     longitude: -0.141563,
     country: postcode.startsWith("CF") ? "Wales" : "England",
-    region: null,
+    region: postcode.startsWith("SW1A") ? "London" : null,
+    adminCounty: null,
     adminDistrict: null,
   };
 }
@@ -89,6 +90,8 @@ describe("BotLogic", () => {
         "Right now: no flood warnings or alerts in force here.",
         "",
         "💨 Air pollution: no forecast yet. I'll tell you if it's forecast to be High.",
+        "",
+        "📻 If the internet or power goes down: BBC Radio London, 94.9 FM",
       ].join("\n"),
     );
     expect((await logic.list("1")).text).toBe(
@@ -107,6 +110,8 @@ describe("BotLogic", () => {
 
     expect(added).toBe(true);
     expect(reply.text).toMatch(/^✅ Added: Home — SY10 8PG/);
+    // No county or district from the fake lookup: no radio tip rather than a guess.
+    expect(reply.text).not.toMatch(/📻/);
   });
 
   it("says on the card when a warning is in force now", async () => {

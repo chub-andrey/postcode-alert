@@ -83,8 +83,13 @@ async function subscribe(floodStatus = "not_in_area", postcodes = ["B37 7JL"]) {
 }
 
 describe("/status summary", () => {
-  it("shows floods, power and air quality for the postcode", async () => {
+  it("shows floods, power, air quality and the local radio station", async () => {
     const { userId, ids } = await subscribe();
+    await db.query(
+      `UPDATE subscriptions SET region = 'South East', admin_county = 'Hampshire',
+         admin_district = 'Eastleigh' WHERE id = $1`,
+      [ids[0]],
+    );
 
     const status = await postcodeStatus(db, ids[0]!, userId, NOW);
 
@@ -100,6 +105,8 @@ describe("/status summary", () => {
         "",
         "💨 Air pollution: Low today (3 out of 10), Low tomorrow (3 out of 10).",
         "🕒 Forecast issued 06:00 today · next about 06:00 tomorrow",
+        "",
+        "📻 If the internet or power goes down: BBC Radio Solent, 96.1 FM",
       ].join("\n"),
     );
   });

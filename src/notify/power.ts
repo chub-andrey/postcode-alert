@@ -1,6 +1,11 @@
 import type pg from "pg";
 import type { Channel } from "../channels/channel.js";
 import { powerOperator } from "../power-operators.js";
+import {
+  PLACE_COLUMNS,
+  type PlaceRow,
+  radioForRow,
+} from "../radio/subscription-radio.js";
 import { type PowerItem, powerMessage } from "../messages/power.js";
 import { inQuietHours } from "./flood.js";
 import { sendTo } from "./send.js";
@@ -22,7 +27,7 @@ export interface PowerNotifyResult {
   failed: number;
 }
 
-interface Row {
+interface Row extends PlaceRow {
   event_id: string;
   source: string;
   status: "active" | "ended";
@@ -57,7 +62,7 @@ export async function notifyPowerCuts(
   const now = options.now ?? new Date();
   const rows = await db.query<Row>(
     `SELECT e.id AS event_id, e.source, e.status, e.severity, e.etr, e.valid_from, e.valid_to, e.homes_off,
-            s.id AS subscription_id, s.label, s.postcode,
+            s.id AS subscription_id, s.label, s.postcode, ${PLACE_COLUMNS},
             s.postcode = ANY (e.postcodes) AS listed,
             u.channel, u.channel_user_id,
             u.quiet_hours_start::text, u.quiet_hours_end::text,
@@ -105,7 +110,7 @@ export async function notifyPowerCuts(
       continue;
     }
     const text = powerMessage(
-      first,
+      { ...first, radio: radioForRow(first) },
       due.map((d) => d.item),
       now,
       powerOperator(first.source),

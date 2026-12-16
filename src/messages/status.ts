@@ -3,6 +3,7 @@
 import type { PostcodeStatus } from "../status.js";
 import { floodSeverityName } from "./flood.js";
 import { when } from "./power.js";
+import { radioLine } from "./radio.js";
 
 const BAND_NAMES = {
   low: "Low",
@@ -33,6 +34,7 @@ export function statusMessage(s: PostcodeStatus, now: Date): string {
           ? ` · next about ${when(f.nextForecastAt, now)}`
           : ""),
     ],
+    ...(s.radio ? [radioLine(s.radio)!] : []),
   ]
     .map((section) => (Array.isArray(section) ? section.join("\n") : section))
     .join("\n\n");

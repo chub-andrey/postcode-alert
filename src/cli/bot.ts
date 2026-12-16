@@ -3,6 +3,7 @@ import { createTelegramBot, setUpProfile } from "../bot/telegram-bot.js";
 import { telegramChannel } from "../channels/telegram.js";
 import { migrate } from "../db/migrate.js";
 import { recheckUnknownFloodStatus } from "../flood-relevance.js";
+import { fillMissingPlaces } from "../radio/subscription-radio.js";
 import { pollAirQuality } from "../ingest/poll-defra-aq.js";
 import { pollEaFloods } from "../ingest/poll-ea-flood.js";
 import { pollNgedPowerCuts } from "../ingest/poll-nged.js";
@@ -98,6 +99,7 @@ async function round(): Promise<void> {
       );
     }
     await recheckUnknownFloodStatus(client);
+    await fillMissingPlaces(client);
     // The forecast is issued once a day: once an hour is plenty.
     if (Date.now() - lastAirFetch >= AIR_INTERVAL_MS) {
       lastAirFetch = Date.now();
