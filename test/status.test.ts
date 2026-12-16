@@ -91,12 +91,15 @@ describe("/status summary", () => {
     expect(statusMessage(status!, NOW)).toBe(
       [
         "📍 Mum — B37 7JL, now",
-        "🌊 Floods: no warnings in force.",
-        "⚡ Power: power cut since 09:10 yesterday, 1 home off. Expected back: not known yet.",
-        "💨 Air pollution: Low today (3 out of 10), Low tomorrow (3 out of 10).",
         "",
-        "🕒 Updated: floods 13:57, power 13:57 (NGED file 13:31), air pollution forecast 06:00 today.",
-        "Next update: floods and power about 14:02, air pollution forecast about 06:00 tomorrow.",
+        "🌊 Floods: no warnings in force.",
+        "🕒 Updated 13:57 · next about 14:02",
+        "",
+        "⚡ Power: power cut since 09:10 yesterday, 1 home off. Expected back: not known yet.",
+        "🕒 Updated 13:57 (NGED file 13:31) · next about 14:02",
+        "",
+        "💨 Air pollution: Low today (3 out of 10), Low tomorrow (3 out of 10).",
+        "🕒 Forecast issued 06:00 today · next about 06:00 tomorrow",
       ].join("\n"),
     );
   });
@@ -250,9 +253,11 @@ describe("/status summary, more cases", () => {
     );
 
     expect(text).toContain(
-      "🕒 Updated: floods not yet, power not yet (NGED file 13:31), air pollution forecast not yet.",
+      "🌊 Floods: no data right now (Environment Agency not responding).\n🕒 Updated not yet\n",
     );
-    expect(text).not.toContain("Next update");
+    expect(text).toContain("🕒 Updated not yet (NGED file 13:31)\n");
+    expect(text).toMatch(/🕒 Forecast issued not yet$/);
+    expect(text).not.toContain("next about");
   });
 });
 
