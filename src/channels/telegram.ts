@@ -29,6 +29,15 @@ export function telegramChannel(api: Api): Channel {
             ...(keyboard ? { reply_markup: keyboard } : {}),
           });
         } catch (err) {
+          // Part of the message already arrived: sending it all again next round would
+          // repeat that part, so the message counts as sent and the rest is only logged.
+          if (i > 0) {
+            console.error(
+              `Telegram chat ${chatId}: part ${i + 1} of ${parts.length} not sent`,
+              err,
+            );
+            return;
+          }
           if (isGone(err))
             throw new RecipientGoneError(`Telegram chat ${chatId} is gone`, {
               cause: err,

@@ -164,16 +164,18 @@ export async function monthlyLinkCheck(
   const lastRun = last.rows[0]?.last_run_at;
   if (lastRun && now.getTime() - lastRun.getTime() < MONTH_MS) return "not_due";
   const problems = await checkAdviceSources(fetchFn);
+  let runAt = now;
   try {
     await send(linkCheckMessage(ADVICE_SOURCES.length, problems));
   } catch (err) {
+    // Not again every round: as if it ran a month ago less a day, so it comes round tomorrow.
     console.warn("Could not message the maintainer:", err);
-    return "not_due";
+    runAt = new Date(now.getTime() - MONTH_MS + 86_400_000);
   }
   await db.query(
     `INSERT INTO maintenance_runs (name, last_run_at) VALUES ('link_check', $1)
      ON CONFLICT (name) DO UPDATE SET last_run_at = $1`,
-    [now],
+    [runAt],
   );
-  return "ran";
+  return runAt === now ? "ran" : "not_due";
 }

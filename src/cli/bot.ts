@@ -59,7 +59,8 @@ if (!process.env.DATABASE_URL || !token) {
 
 const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL,
-  max: 5,
+  // The round, the background jobs and bot updates each take a connection.
+  max: 8,
 });
 {
   const client = await pool.connect();
@@ -77,6 +78,36 @@ function serially(task: () => Promise<void>): void {
       report("round", `⚠️ Bot round crashed: ${errorText(err)}`),
     );
 }
+
+/**
+ * Slow jobs (river levels, monthly checks, filling in places) run beside the alert queue,
+ * each on its own connection and never twice at once, so alerts never wait for them.
+ */
+const running = new Map<string, Promise<void>>();
+function inBackground(
+  name: string,
+  task: (client: pg.PoolClient) => Promise<void>,
+): Promise<void> {
+  const current = running.get(name);
+  if (current) return current;
+  const job = (async () => {
+    const client = await pool.connect();
+    try {
+      await task(client);
+    } finally {
+      client.release();
+    }
+  })()
+    .catch((err: unknown) =>
+      report(name, `⚠️ Background job "${name}" crashed: ${errorText(err)}`),
+    )
+    .finally(() => running.delete(name));
+  running.set(name, job);
+  return job;
+}
+
+/** How long a round waits for river levels, so a new flood alert can carry one. */
+const RIVER_WAIT_MS = 20_000;
 
 function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
@@ -109,13 +140,24 @@ process.on("unhandledRejection", (err) => {
 async function sendDue(): Promise<void> {
   const client = await pool.connect();
   try {
-    for (const [what, r] of [
-      ["Flood messages", await notifyFloods(client, { channels })],
-      ["Air quality messages", await notifyAirQuality(client, { channels })],
-      ["Power cut messages", await notifyPowerCuts(client, { channels })],
-      ["Weather messages", await notifyWeather(client, { channels })],
-      ["Monthly check-ins", await notifyCheckIns(client, { channels })],
+    for (const [what, notify] of [
+      ["Flood messages", notifyFloods],
+      ["Air quality messages", notifyAirQuality],
+      ["Power cut messages", notifyPowerCuts],
+      ["Weather messages", notifyWeather],
+      ["Monthly check-ins", notifyCheckIns],
     ] as const) {
+      // One kind of alert failing must not stop the others.
+      let r: { sent: number; held: number; failed: number };
+      try {
+        r = await notify(client, { channels });
+      } catch (err) {
+        await report(
+          `notify ${what}`,
+          `⚠️ ${what}: sending crashed (${errorText(err)}). Other alerts went on.`,
+        );
+        continue;
+      }
       if (r.sent + r.held + r.failed > 0) {
         console.log(
           `${clock()}  ${what}: ${r.sent} sent, ${r.held} held for quiet hours, ${r.failed} failed`,
@@ -143,12 +185,17 @@ async function round(): Promise<void> {
         ? `${clock()}  EA floods: OK, ${result.changes.length} warnings tracked`
         : `${clock()}  EA floods: FAILED (${result.error})`,
     );
-    const rivers = await refreshRiverLevels(client);
-    if (rivers.areas > 0) {
-      console.log(
-        `${clock()}  EA river levels: ${rivers.levels} of ${rivers.areas} warning areas have a gauge reading${rivers.failed ? `, ${rivers.failed} FAILED` : ""}`,
-      );
-    }
+    await Promise.race([
+      inBackground("river levels", async (c) => {
+        const rivers = await refreshRiverLevels(c);
+        if (rivers.areas > 0) {
+          console.log(
+            `${clock()}  EA river levels: ${rivers.levels} of ${rivers.areas} warning areas have a gauge reading${rivers.failed ? `, ${rivers.failed} FAILED` : ""}`,
+          );
+        }
+      }),
+      new Promise((resolve) => setTimeout(resolve, RIVER_WAIT_MS)),
+    ]);
     for (const [name, poll] of [
       ["NGED", pollNgedPowerCuts],
       ["UKPN", pollUkpnPowerCuts],
@@ -165,16 +212,18 @@ async function round(): Promise<void> {
     console.log(`${clock()}  Met Office warnings: ${weatherReport}`);
     await checkFeeds(client, toMaintainer);
     await checkFloodOutlines(client, report);
-    await monthlyRadioCheck(client, toMaintainer);
-    await monthlyEntitlementsReminder(client, toMaintainer);
-    await monthlyLinkCheck(client, toMaintainer);
-    await monthlyFloodArchiveReminder(
-      client,
-      toMaintainer,
-      loadArchive().coversTo,
-    );
-    await recheckUnknownFloodStatus(client);
-    await fillMissingPlaces(client);
+    void inBackground("maintenance", async (c) => {
+      await monthlyRadioCheck(c, toMaintainer);
+      await monthlyEntitlementsReminder(c, toMaintainer);
+      await monthlyLinkCheck(c, toMaintainer);
+      await monthlyFloodArchiveReminder(
+        c,
+        toMaintainer,
+        loadArchive().coversTo,
+      );
+      await recheckUnknownFloodStatus(c);
+      await fillMissingPlaces(c);
+    });
     // The forecast is issued once a day: once an hour is plenty.
     if (Date.now() - lastAirFetch >= AIR_INTERVAL_MS) {
       lastAirFetch = Date.now();
