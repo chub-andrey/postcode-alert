@@ -28,6 +28,12 @@ export const POWER_OPERATORS: PowerOperator[] = [
     areas: "North of Scotland, central Southern England",
     mapUrl: "https://powertrack.ssen.co.uk/powertrack",
   },
+  {
+    source: "npg",
+    name: "Northern Powergrid",
+    areas: "North East, Yorkshire",
+    mapUrl: "https://www.northernpowergrid.com/power-cuts",
+  },
 ];
 
 export function powerOperator(source: string): PowerOperator {

@@ -4,6 +4,7 @@ import { migrate } from "../db/migrate.js";
 import { pollAirQuality } from "../ingest/poll-defra-aq.js";
 import { pollEaFloods } from "../ingest/poll-ea-flood.js";
 import { pollNgedPowerCuts } from "../ingest/poll-nged.js";
+import { pollNpgPowerCuts } from "../ingest/poll-npg.js";
 import { pollSsenPowerCuts } from "../ingest/poll-ssen.js";
 import { pollUkpnPowerCuts } from "../ingest/poll-ukpn.js";
 import type { Change } from "../ingest/sync-events.js";
@@ -49,6 +50,7 @@ async function round(): Promise<void> {
     ["NGED", pollNgedPowerCuts],
     ["UKPN", pollUkpnPowerCuts],
     ["SSEN", pollSsenPowerCuts],
+    ["Northern Powergrid", pollNpgPowerCuts],
   ] as const) {
     const power = await poll(db);
     console.log(

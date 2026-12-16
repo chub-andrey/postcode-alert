@@ -6,13 +6,14 @@ import { recheckUnknownFloodStatus } from "../flood-relevance.js";
 import { pollAirQuality } from "../ingest/poll-defra-aq.js";
 import { pollEaFloods } from "../ingest/poll-ea-flood.js";
 import { pollNgedPowerCuts } from "../ingest/poll-nged.js";
+import { pollNpgPowerCuts } from "../ingest/poll-npg.js";
 import { pollSsenPowerCuts } from "../ingest/poll-ssen.js";
 import { pollUkpnPowerCuts } from "../ingest/poll-ukpn.js";
 import { notifyAirQuality } from "../notify/air-quality.js";
 import { notifyFloods } from "../notify/flood.js";
 import { notifyPowerCuts } from "../notify/power.js";
 
-// The test bot: answers people in Telegram, polls EA flood warnings and NGED, UKPN and SSEN power cuts every
+// The test bot: answers people in Telegram, polls EA flood warnings and NGED, UKPN, SSEN and Northern Powergrid power cuts every
 // 5 minutes and
 // the DEFRA air quality forecast every hour, and sends what is due.
 // Only one copy may run per bot token (Telegram allows one receiver).
@@ -87,6 +88,7 @@ async function round(): Promise<void> {
       ["NGED", pollNgedPowerCuts],
       ["UKPN", pollUkpnPowerCuts],
       ["SSEN", pollSsenPowerCuts],
+      ["Northern Powergrid", pollNpgPowerCuts],
     ] as const) {
       const power = await poll(client);
       console.log(
