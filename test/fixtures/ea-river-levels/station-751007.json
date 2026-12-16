@@ -1,0 +1,85 @@
+{ 
+  "@context" : "http://environment.data.gov.uk/flood-monitoring/meta/context.jsonld" ,
+  "meta" : { 
+    "publisher" : "Environment Agency" ,
+    "licence" : "http://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" ,
+    "documentation" : "http://environment.data.gov.uk/flood-monitoring/doc/reference" ,
+    "version" : "0.9" ,
+    "comment" : "Status: Beta service" ,
+    "hasFormat" : [ "http://environment.data.gov.uk/flood-monitoring/id/stations/751007.rdf", "http://environment.data.gov.uk/flood-monitoring/id/stations/751007.ttl", "http://environment.data.gov.uk/flood-monitoring/id/stations/751007.html" ]
+  }
+   ,
+  "items" : { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/751007" ,
+    "RLOIid" : "5174" ,
+    "catchmentName" : "Derwent West Cumbria and Duddon" ,
+    "dateOpened" : "1976-01-01" ,
+    "eaAreaName" : "North West - Cumbria and Lancashire" ,
+    "eaRegionName" : "North West" ,
+    "easting" : 325195 ,
+    "gridReference" : "NY 25195 23885" ,
+    "label" : "Portinscale" ,
+    "lat" : 54.604556 ,
+    "long" : -3.159541 ,
+    "measures" : { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/751007-level-stage-i-15_min-m" ,
+      "label" : "Portinscale - level-stage-i-15_min-m" ,
+      "latestReading" : { 
+        "@id" : "http://environment.data.gov.uk/flood-monitoring/data/readings/751007-level-stage-i-15_min-m/2026-12-16T22-45-00Z" ,
+        "date" : "2026-12-16" ,
+        "dateTime" : "2026-12-16T22:45:00Z" ,
+        "measure" : "http://environment.data.gov.uk/flood-monitoring/id/measures/751007-level-stage-i-15_min-m" ,
+        "value" : 1.1
+      }
+       ,
+      "notation" : "751007-level-stage-i-15_min-m" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "station" : "http://environment.data.gov.uk/flood-monitoring/id/stations/751007" ,
+      "stationReference" : "751007" ,
+      "type" : [ "http://environment.data.gov.uk/flood-monitoring/def/core/Measure", "http://environment.data.gov.uk/flood-monitoring/def/core/WaterLevel" ] ,
+      "unit" : "http://qudt.org/1.1/vocab/unit#Meter" ,
+      "unitName" : "m" ,
+      "valueType" : "instantaneous"
+    }
+     ,
+    "northing" : 523885 ,
+    "notation" : "751007" ,
+    "riverName" : "River Derwent" ,
+    "stageScale" : { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/751007/stageScale" ,
+      "datum" : 72.469 ,
+      "highestRecent" : { 
+        "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/751007/stageScale/highestRecent" ,
+        "dateTime" : "2012-06-23T05:00:00" ,
+        "value" : 2.566
+      }
+       ,
+      "maxOnRecord" : { 
+        "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/751007/stageScale/maxOnRecord" ,
+        "dateTime" : "2009-11-19T21:00:00" ,
+        "value" : 4.271
+      }
+       ,
+      "minOnRecord" : { 
+        "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/751007/stageScale/minOnRecord" ,
+        "dateTime" : "1995-09-01T23:15:00" ,
+        "value" : 0.229
+      }
+       ,
+      "scaleMax" : 5 ,
+      "typicalRangeHigh" : 1.327 ,
+      "typicalRangeLow" : 0.307
+    }
+     ,
+    "stationReference" : "751007" ,
+    "status" : "http://environment.data.gov.uk/flood-monitoring/def/core/statusActive" ,
+    "statusDate" : "2019-10-15T13:02:00" ,
+    "town" : "Portinscale" ,
+    "type" : [ "http://environment.data.gov.uk/flood-monitoring/def/core/SingleLevel", "http://environment.data.gov.uk/flood-monitoring/def/core/Station" ] ,
+    "wiskiID" : "751007"
+  }
+}
+

@@ -2,6 +2,7 @@
 // Rules (SPEC MVP item 3): facts come only from the EA message, shown in full and never
 // reworded; phone numbers and links are our fixed texts; every alert credits the source.
 // Our own per-level advice is planned (SPEC, out of MVP), once checked against GOV.UK.
+import type { RiverLevel } from "../ingest/ea-river-levels.js";
 import type { RadioTip } from "../radio/radio.js";
 import { radioLine } from "./radio.js";
 
@@ -48,6 +49,30 @@ export interface FloodItem {
   ended: boolean;
   /** The EA message exactly as received. */
   eaMessage: string | null;
+  /** The nearest EA gauge on the area's river, if there is one with a recent reading. */
+  river?: RiverLevel | null;
+}
+
+const ukClock = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/London",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** "📏 River Severn at Diglis: 3.10 m and rising, above its usual 0.55–2.80 m (reading at 22:51)." */
+export function riverLevelLine(level: RiverLevel): string {
+  const m = (n: number) => n.toFixed(2);
+  const { gauge } = level;
+  const range = `${m(gauge.typicalLow)}–${m(gauge.typicalHigh)} m`;
+  const usual =
+    level.metres > gauge.typicalHigh
+      ? `, above its usual ${range}`
+      : level.metres < gauge.typicalLow
+        ? `, below its usual ${range}`
+        : ` (usually ${range})`;
+  const trend = level.trend === "steady" ? "steady" : `and ${level.trend}`;
+  return `📏 ${gauge.river} at ${gauge.label}: ${m(level.metres)} m ${trend}${usual}, reading at ${ukClock.format(level.at)}.`;
 }
 
 export interface Recipient {
@@ -105,6 +130,7 @@ function itemText(item: FloodItem, where: string | null): string {
     lines.push(...eaLines);
     lines.push("");
   }
+  if (item.river) lines.push(riverLevelLine(item.river), "");
   lines.push(
     `Who to call: ${FLOODLINE}`,
     map,

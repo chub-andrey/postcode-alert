@@ -1,0 +1,84 @@
+{ 
+  "@context" : "http://environment.data.gov.uk/flood-monitoring/meta/context.jsonld" ,
+  "meta" : { 
+    "publisher" : "Environment Agency" ,
+    "licence" : "http://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" ,
+    "documentation" : "http://environment.data.gov.uk/flood-monitoring/doc/reference" ,
+    "version" : "0.9" ,
+    "comment" : "Status: Beta service" ,
+    "hasFormat" : [ "http://environment.data.gov.uk/flood-monitoring/id/stations/2085.rdf", "http://environment.data.gov.uk/flood-monitoring/id/stations/2085.ttl", "http://environment.data.gov.uk/flood-monitoring/id/stations/2085.html" ]
+  }
+   ,
+  "items" : { 
+    "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2085" ,
+    "RLOIid" : "2039" ,
+    "catchmentName" : "Worcestershire Middle Severn" ,
+    "dateOpened" : "1986-01-02" ,
+    "eaAreaName" : "Midlands - Shropshire Herefordshire Worcestershire and Gloucestershire" ,
+    "eaRegionName" : "Midlands" ,
+    "easting" : 384680 ,
+    "label" : "Diglis" ,
+    "lat" : 52.179799 ,
+    "long" : -2.225461 ,
+    "measures" : { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2085-level-stage-i-15_min-mASD" ,
+      "datumType" : "http://environment.data.gov.uk/flood-monitoring/def/core/datumASD" ,
+      "label" : "Diglis LVL - level-stage-i-15_min-mASD" ,
+      "latestReading" : { 
+        "@id" : "http://environment.data.gov.uk/flood-monitoring/data/readings/2085-level-stage-i-15_min-mASD/2026-12-16T22-36-41Z" ,
+        "date" : "2026-12-16" ,
+        "dateTime" : "2026-12-16T22:36:41Z" ,
+        "measure" : "http://environment.data.gov.uk/flood-monitoring/id/measures/2085-level-stage-i-15_min-mASD" ,
+        "value" : 0.794
+      }
+       ,
+      "notation" : "2085-level-stage-i-15_min-mASD" ,
+      "parameter" : "level" ,
+      "parameterName" : "Water Level" ,
+      "period" : 900 ,
+      "qualifier" : "Stage" ,
+      "station" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2085" ,
+      "stationReference" : "2085" ,
+      "type" : [ "http://environment.data.gov.uk/flood-monitoring/def/core/Measure", "http://environment.data.gov.uk/flood-monitoring/def/core/WaterLevel" ] ,
+      "unit" : "http://qudt.org/1.1/vocab/unit#Meter" ,
+      "unitName" : "mASD" ,
+      "valueType" : "instantaneous"
+    }
+     ,
+    "northing" : 253530 ,
+    "notation" : "2085" ,
+    "riverName" : "River Severn" ,
+    "stageScale" : { 
+      "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2085/stageScale" ,
+      "datum" : 10 ,
+      "highestRecent" : { 
+        "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2085/stageScale/highestRecent" ,
+        "dateTime" : "2014-02-13T03:45:00" ,
+        "value" : 5.037
+      }
+       ,
+      "maxOnRecord" : { 
+        "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2085/stageScale/maxOnRecord" ,
+        "dateTime" : "2007-07-21T19:15:00" ,
+        "value" : 5.304
+      }
+       ,
+      "minOnRecord" : { 
+        "@id" : "http://environment.data.gov.uk/flood-monitoring/id/stations/2085/stageScale/minOnRecord" ,
+        "dateTime" : "2010-08-11T15:15:00" ,
+        "value" : 0.454
+      }
+       ,
+      "scaleMax" : 6 ,
+      "typicalRangeHigh" : 2.8 ,
+      "typicalRangeLow" : 0.548
+    }
+     ,
+    "stationReference" : "2085" ,
+    "status" : "http://environment.data.gov.uk/flood-monitoring/def/core/statusActive" ,
+    "town" : "Worcester" ,
+    "type" : [ "http://environment.data.gov.uk/flood-monitoring/def/core/SingleLevel", "http://environment.data.gov.uk/flood-monitoring/def/core/Station" ] ,
+    "wiskiID" : "2085"
+  }
+}
+
