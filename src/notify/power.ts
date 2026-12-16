@@ -1,0 +1,159 @@
+import type pg from "pg";
+import type { Channel } from "../channels/channel.js";
+import { SOURCE } from "../ingest/nged-power-cuts.js";
+import { parseUkLocalTime } from "../time.js";
+import { type PowerItem, powerMessage } from "../messages/power.js";
+import { inQuietHours } from "./flood.js";
+import { sendTo } from "./send.js";
+
+// Power cut messages, worked out from state (events + deliveries), so held or failed
+// messages go out on a later run. Matching is exact: the postcode is in the cut's list.
+//   new cut for this postcode          → alert (faults break quiet hours)
+//   restoration time appears or moves  → update, if it moved more than an hour
+//   cut no longer listed               → "power should be back", only to people told
+// For power cuts, deliveries.version numbers the messages sent per event and person.
+
+/** Tell people power is back for this long after a cut ended. */
+const ENDED_WINDOW = "1 day";
+const ETR_MOVE_MS = 60 * 60 * 1000;
+
+export interface PowerNotifyResult {
+  sent: number;
+  held: number;
+  failed: number;
+}
+
+interface Row {
+  event_id: string;
+  status: "active" | "ended";
+  severity: "fault" | "planned";
+  etr: Date | null;
+  valid_from: Date | null;
+  raw: Record<string, string>;
+  subscription_id: string;
+  label: string;
+  postcode: string;
+  channel: string;
+  channel_user_id: string;
+  quiet_hours_start: string | null;
+  quiet_hours_end: string | null;
+  told_version: number | null;
+  told_kind: string | null;
+  told_etr: Date | null;
+}
+
+interface Due {
+  row: Row;
+  item: PowerItem;
+}
+
+export async function notifyPowerCuts(
+  db: pg.ClientBase,
+  options: { channels: Record<string, Channel>; now?: Date },
+): Promise<PowerNotifyResult> {
+  const now = options.now ?? new Date();
+  const rows = await db.query<Row>(
+    `SELECT e.id AS event_id, e.status, e.severity, e.etr, e.valid_from, e.raw,
+            s.id AS subscription_id, s.label, s.postcode,
+            u.channel, u.channel_user_id,
+            u.quiet_hours_start::text, u.quiet_hours_end::text,
+            last.version AS told_version, last.severity AS told_kind, last.etr AS told_etr
+     FROM events e
+     JOIN subscriptions s ON s.postcode = ANY (e.postcodes)
+     JOIN users u ON u.id = s.user_id AND u.blocked_at IS NULL
+     LEFT JOIN LATERAL (
+       SELECT d.version, d.severity, d.etr FROM deliveries d
+       WHERE d.event_id = e.id AND d.subscription_id = s.id
+       ORDER BY d.version DESC LIMIT 1
+     ) last ON true
+     WHERE e.source = $1
+       AND (e.status = 'active' OR e.ended_at > $2::timestamptz - $3::interval)
+     ORDER BY s.id, e.id`,
+    [SOURCE, now, ENDED_WINDOW],
+  );
+
+  const bySubscription = new Map<string, Due[]>();
+  for (const row of rows.rows) {
+    const item = dueItem(row);
+    if (!item) continue;
+    const list = bySubscription.get(row.subscription_id) ?? [];
+    list.push({ row, item });
+    bySubscription.set(row.subscription_id, list);
+  }
+
+  const result: PowerNotifyResult = { sent: 0, held: 0, failed: 0 };
+  for (const due of bySubscription.values()) {
+    const first = due[0]!.row;
+    // A new fault may matter at night (medical equipment); everything else waits for morning.
+    const breaksThrough = due.some(
+      (d) => d.item.kind === "new" && !d.item.planned,
+    );
+    if (
+      !breaksThrough &&
+      inQuietHours(first.quiet_hours_start, first.quiet_hours_end, now)
+    ) {
+      result.held++;
+      continue;
+    }
+    const text = powerMessage(
+      first,
+      due.map((d) => d.item),
+      now,
+    );
+    if ((await sendTo(db, options.channels, first, text)) !== "sent") {
+      result.failed++;
+      continue;
+    }
+    for (const { row, item } of due) {
+      await db.query(
+        `INSERT INTO deliveries (event_id, subscription_id, version, channel, severity, etr)
+         VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING`,
+        [
+          row.event_id,
+          row.subscription_id,
+          (row.told_version ?? 0) + 1,
+          row.channel,
+          item.kind,
+          row.etr,
+        ],
+      );
+    }
+    result.sent++;
+  }
+  return result;
+}
+
+/** What this person should be told about this cut now, if anything. */
+function dueItem(row: Row): PowerItem | null {
+  const planned = row.severity === "planned";
+  if (row.status === "ended") {
+    return row.told_version !== null && row.told_kind !== "restored"
+      ? { kind: "restored", planned }
+      : null;
+  }
+  if (row.told_version === null) {
+    return {
+      kind: "new",
+      planned,
+      since: row.valid_from,
+      plannedEnd: localTime(row.raw.planned_outage_end_date),
+      homesOff: count(row.raw.confirmed_off),
+      etr: row.etr,
+    };
+  }
+  if (planned || row.told_kind === "restored") return null;
+  const etr = row.etr?.getTime() ?? null;
+  const told = row.told_etr?.getTime() ?? null;
+  const moved =
+    etr !== null && (told === null || Math.abs(etr - told) > ETR_MOVE_MS);
+  return moved ? { kind: "etr", etr: row.etr, was: row.told_etr } : null;
+}
+
+function localTime(text: string | undefined): Date | null {
+  return text ? parseUkLocalTime(text) : null;
+}
+
+function count(text: string | undefined): number | null {
+  const n = Number(text);
+  return text && Number.isInteger(n) && n > 0 ? n : null;
+}

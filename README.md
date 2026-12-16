@@ -51,7 +51,7 @@ Postcodes that show each case (checked on 15 December 2026; live warnings change
 
 ### Poll flood warnings
 
-`npm run poll` fetches Environment Agency flood warnings every 5 minutes, keeps the `events` table current and works out which subscribers to tell (`npm run poll -- --once` for a single run). There is no real channel yet, so the messages are printed instead of sent. It also fetches the DEFRA air quality forecast once an hour and alerts postcodes whose nearest forecast point is High or Very High today or tomorrow, then says when it improves. Message texts live in `src/messages/`.
+`npm run poll` fetches Environment Agency flood warnings every 5 minutes, keeps the `events` table current and works out which subscribers to tell (`npm run poll -- --once` for a single run). There is no real channel yet, so the messages are printed instead of sent. It also fetches the DEFRA air quality forecast once an hour and alerts postcodes whose nearest forecast point is High or Very High today or tomorrow, then says when it improves. NGED power cuts (Midlands, South West, South Wales) are polled every 5 minutes too: postcodes in a cut get an alert, an update when the expected restoration time moves, and a message when the cut is no longer listed. Message texts live in `src/messages/`.
 
 ### Telegram test bot
 

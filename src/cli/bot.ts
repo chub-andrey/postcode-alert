@@ -5,10 +5,13 @@ import { migrate } from "../db/migrate.js";
 import { recheckUnknownFloodStatus } from "../flood-relevance.js";
 import { pollAirQuality } from "../ingest/poll-defra-aq.js";
 import { pollEaFloods } from "../ingest/poll-ea-flood.js";
+import { pollNgedPowerCuts } from "../ingest/poll-nged.js";
 import { notifyAirQuality } from "../notify/air-quality.js";
 import { notifyFloods } from "../notify/flood.js";
+import { notifyPowerCuts } from "../notify/power.js";
 
-// The test bot: answers people in Telegram, polls EA flood warnings every 5 minutes and
+// The test bot: answers people in Telegram, polls EA flood warnings and NGED power cuts every
+// 5 minutes and
 // the DEFRA air quality forecast every hour, and sends what is due.
 // Only one copy may run per bot token (Telegram allows one receiver).
 //   npm run bot
@@ -55,6 +58,7 @@ async function sendDue(): Promise<void> {
     for (const [what, r] of [
       ["Flood messages", await notifyFloods(client, { channels })],
       ["Air quality messages", await notifyAirQuality(client, { channels })],
+      ["Power cut messages", await notifyPowerCuts(client, { channels })],
     ] as const) {
       if (r.sent + r.held + r.failed > 0) {
         console.log(
@@ -76,6 +80,12 @@ async function round(): Promise<void> {
       result.ok
         ? `${clock()}  EA floods: OK, ${result.changes.length} warnings tracked`
         : `${clock()}  EA floods: FAILED (${result.error})`,
+    );
+    const power = await pollNgedPowerCuts(client);
+    console.log(
+      power.ok
+        ? `${clock()}  NGED power cuts: OK, ${power.changes.length} cuts tracked`
+        : `${clock()}  NGED power cuts: FAILED (${power.error})`,
     );
     await recheckUnknownFloodStatus(client);
     // The forecast is issued once a day: once an hour is plenty.
