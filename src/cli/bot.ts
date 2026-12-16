@@ -17,6 +17,7 @@ import {
 } from "../ingest/poll-met-office.js";
 import { SOURCE as WEATHER_SOURCE } from "../ingest/met-office-warnings.js";
 import { notifyWeather } from "../notify/weather.js";
+import { notifyCheckIns } from "../notify/checkin.js";
 import { checkFeeds, type MaintainerSend } from "../maintainer/feed-alerts.js";
 import {
   monthlyFloodArchiveReminder,
@@ -110,6 +111,7 @@ async function sendDue(): Promise<void> {
       ["Air quality messages", await notifyAirQuality(client, { channels })],
       ["Power cut messages", await notifyPowerCuts(client, { channels })],
       ["Weather messages", await notifyWeather(client, { channels })],
+      ["Monthly check-ins", await notifyCheckIns(client, { channels })],
     ] as const) {
       if (r.sent + r.held + r.failed > 0) {
         console.log(
