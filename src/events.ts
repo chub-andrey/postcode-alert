@@ -12,6 +12,12 @@ export interface NormalisedEvent {
   title: string;
   details: string | null;
   validFrom: Date | null;
+  /** Postcodes affected, normalised ("B37 7JL"), when the source lists them. */
+  postcodes?: string[];
+  /** Estimated restoration time (power cuts), when known. */
+  etr?: Date | null;
+  /** What caused it, in the source's words (power cuts). */
+  cause?: string | null;
   /** The source item exactly as received. */
   raw: unknown;
 }
