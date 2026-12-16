@@ -54,6 +54,8 @@ describe("normalisePowerCut", () => {
       postcodes: ["B37 7JL"],
       etr: null,
       cause: "LV UNDERGROUND",
+      homesOff: 1,
+      validTo: null,
       raw: byId("INCD-80226-p"),
     });
   });

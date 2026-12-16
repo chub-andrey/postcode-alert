@@ -1,7 +1,6 @@
 import type pg from "pg";
 import type { Channel } from "../channels/channel.js";
 import { SOURCE } from "../ingest/nged-power-cuts.js";
-import { parseUkLocalTime } from "../time.js";
 import { type PowerItem, powerMessage } from "../messages/power.js";
 import { inQuietHours } from "./flood.js";
 import { sendTo } from "./send.js";
@@ -29,7 +28,8 @@ interface Row {
   severity: "fault" | "planned";
   etr: Date | null;
   valid_from: Date | null;
-  raw: Record<string, string>;
+  valid_to: Date | null;
+  homes_off: number | null;
   subscription_id: string;
   label: string;
   postcode: string;
@@ -53,7 +53,7 @@ export async function notifyPowerCuts(
 ): Promise<PowerNotifyResult> {
   const now = options.now ?? new Date();
   const rows = await db.query<Row>(
-    `SELECT e.id AS event_id, e.status, e.severity, e.etr, e.valid_from, e.raw,
+    `SELECT e.id AS event_id, e.status, e.severity, e.etr, e.valid_from, e.valid_to, e.homes_off,
             s.id AS subscription_id, s.label, s.postcode,
             u.channel, u.channel_user_id,
             u.quiet_hours_start::text, u.quiet_hours_end::text,
@@ -136,8 +136,8 @@ function dueItem(row: Row): PowerItem | null {
       kind: "new",
       planned,
       since: row.valid_from,
-      plannedEnd: localTime(row.raw.planned_outage_end_date),
-      homesOff: count(row.raw.confirmed_off),
+      plannedEnd: row.valid_to,
+      homesOff: row.homes_off,
       etr: row.etr,
     };
   }
@@ -147,13 +147,4 @@ function dueItem(row: Row): PowerItem | null {
   const moved =
     etr !== null && (told === null || Math.abs(etr - told) > ETR_MOVE_MS);
   return moved ? { kind: "etr", etr: row.etr, was: row.told_etr } : null;
-}
-
-function localTime(text: string | undefined): Date | null {
-  return text ? parseUkLocalTime(text) : null;
-}
-
-function count(text: string | undefined): number | null {
-  const n = Number(text);
-  return text && Number.isInteger(n) && n > 0 ? n : null;
 }

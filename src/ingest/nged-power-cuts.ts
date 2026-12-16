@@ -109,6 +109,10 @@ export function normalisePowerCut(row: NgedRow): NormalisedEvent {
     postcodes,
     etr: row.etr ? parseUkLocalTime(row.etr) : null,
     cause: row.category || null,
+    homesOff: Number(row.confirmed_off) > 0 ? Number(row.confirmed_off) : null,
+    validTo: row.planned_outage_end_date
+      ? parseUkLocalTime(row.planned_outage_end_date)
+      : null,
     raw: row,
   };
 }
