@@ -6,6 +6,7 @@ import {
 } from "./ingest/defra-air-quality.js";
 import { SOURCE as FLOOD_SOURCE } from "./ingest/ea-flood.js";
 import { SOURCE as NGED_SOURCE } from "./ingest/nged-power-cuts.js";
+import { POWER_OPERATORS } from "./power-operators.js";
 import { type ActiveFlood, activeFloodsFor } from "./notify/flood.js";
 import type { FloodStatus } from "./subscriptions.js";
 import { parseUkLocalTime as ukLocal } from "./time.js";
@@ -16,7 +17,7 @@ import { parseUkLocalTime as ukLocal } from "./time.js";
 /** A feed that has not succeeded for this long (or is failing now) counts as down. */
 const STALE_MS: Record<string, number> = {
   [FLOOD_SOURCE]: 20 * 60_000,
-  [NGED_SOURCE]: 20 * 60_000,
+  ...Object.fromEntries(POWER_OPERATORS.map((o) => [o.source, 20 * 60_000])),
   [AQ_SOURCE]: 3 * 3_600_000,
 };
 const FORECAST_STALE_MS = 48 * 3_600_000;
@@ -49,8 +50,15 @@ export interface PostcodeStatus {
   label: string;
   postcode: string;
   floods: { feedOk: boolean; status: FloodStatus; active: ActiveFlood[] };
-  /** dataAsOf: when NGED built the file we last read (its upload_date). */
-  power: { feedOk: boolean; cuts: PowerCutNow[]; dataAsOf: Date | null };
+  /**
+   * feeds: each operator's feed and whether it works now.
+   * dataAsOf: when NGED built the file we last read (its upload_date).
+   */
+  power: {
+    feeds: { name: string; areas: string; ok: boolean }[];
+    cuts: PowerCutNow[];
+    dataAsOf: Date | null;
+  };
   /** issuedAt: when Defra issued the forecast we hold. */
   air: { feedOk: boolean; days: AirDayNow[]; issuedAt: Date | null };
   /** When we last fetched each source successfully, and when we expect to next. */
@@ -88,9 +96,10 @@ export async function postcodeStatus(
   const checkedAt = (source: string) =>
     health.rows.find((r) => r.source === source)?.last_success_at ?? null;
   const nextCheck = () => {
-    const times = [checkedAt(FLOOD_SOURCE), checkedAt(NGED_SOURCE)].filter(
-      (t): t is Date => t !== null,
-    );
+    const times = [
+      checkedAt(FLOOD_SOURCE),
+      ...POWER_OPERATORS.map((o) => checkedAt(o.source)),
+    ].filter((t): t is Date => t !== null);
     if (times.length === 0) return null;
     const next = Math.max(...times.map((t) => t.getTime())) + POLL_MS;
     return next > now.getTime() ? new Date(next) : null;
@@ -112,9 +121,9 @@ export async function postcodeStatus(
     homes_off: number | null;
   }>(
     `SELECT e.severity, e.valid_from, e.etr, e.valid_to, e.homes_off FROM events e
-     WHERE e.source = $1 AND e.status = 'active' AND $2 = ANY (e.postcodes)
+     WHERE e.type = 'power_cut' AND e.status = 'active' AND $1 = ANY (e.postcodes)
      ORDER BY e.valid_from`,
-    [NGED_SOURCE, s.postcode],
+    [s.postcode],
   );
 
   const asOf = await db.query<{ upload: string | null }>(
@@ -157,7 +166,11 @@ export async function postcodeStatus(
       active: await activeFloodsFor(db, subscriptionId),
     },
     power: {
-      feedOk: ok(NGED_SOURCE),
+      feeds: POWER_OPERATORS.map((o) => ({
+        name: o.name,
+        areas: o.areas,
+        ok: ok(o.source),
+      })),
       cuts: cuts.rows.map((c) => ({
         planned: c.severity === "planned",
         since: c.valid_from,
@@ -174,12 +187,18 @@ export async function postcodeStatus(
     },
     freshness: {
       floodsCheckedAt: checkedAt(FLOOD_SOURCE),
-      powerCheckedAt: checkedAt(NGED_SOURCE),
+      // The oldest of the operators' last checks: no part is older than this.
+      powerCheckedAt: oldest(POWER_OPERATORS.map((o) => checkedAt(o.source))),
       nextCheckAt: nextCheck(),
       // Defra issues one forecast a day, at about the same time.
       nextForecastAt: point ? nextDaily(point.issued_at, now) : null,
     },
   };
+}
+
+function oldest(times: (Date | null)[]): Date | null {
+  if (times.some((t) => t === null)) return null;
+  return new Date(Math.min(...times.map((t) => t!.getTime())));
 }
 
 const ukDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" });

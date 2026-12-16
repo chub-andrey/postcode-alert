@@ -143,13 +143,76 @@ describe("notifyPowerCuts", () => {
         to: told,
         text: [
           "✅ Power should be back — Home (B37 7JL)",
-          "The power cut is no longer listed. If you still have no power, call 105.",
+          "The power cut no longer lists your postcode. If you still have no power, call 105.",
           "",
           "Source: National Grid Electricity Distribution",
         ].join("\n"),
       },
     ]);
     expect((await notify()).sent).toEqual([]);
+  });
+
+  it("says power should be back when the operator takes a postcode off a cut that goes on", async () => {
+    // As happened on 16 Dec: NGED kept INCD-80488-p open but moved it from WR6 6QZ to WR6 6QE.
+    const restored = await subscribe("B37 7JL");
+    const stillOff = await subscribe("B37 7JQ");
+    await feed({ ...FAULT, postcode: "B37 7JL, B37 7JQ" });
+    expect((await notify()).sent).toHaveLength(2);
+
+    await feed({ ...FAULT, postcode: "B37 7JQ" });
+    const { sent } = await notify();
+
+    expect(sent).toEqual([
+      {
+        to: restored,
+        text: expect.stringMatching(
+          /^✅ Power should be back — Home \(B37 7JL\)\nThe power cut no longer lists your postcode\./,
+        ),
+      },
+    ]);
+    expect(sent.map((m) => m.to)).not.toContain(stillOff);
+    expect((await notify()).sent).toEqual([]);
+
+    // Listed again later: a new alert.
+    await feed({ ...FAULT, postcode: "B37 7JL, B37 7JQ" });
+    expect((await notify()).sent).toEqual([
+      { to: restored, text: expect.stringMatching(/^⚡ Power cut — Home/) },
+    ]);
+  });
+
+  it("names the operator and its map in messages from UK Power Networks", async () => {
+    const { normaliseUkpnPowerCut, parseUkpnRecords } =
+      await import("../src/ingest/ukpn-power-cuts.js");
+    const records = parseUkpnRecords(
+      JSON.parse(
+        readFileSync(
+          new URL(
+            "./fixtures/power-cuts/ukpn-live-faults-2026-12-16.json",
+            import.meta.url,
+          ),
+          "utf8",
+        ),
+      ),
+    );
+    await subscribe("SE20 7QS");
+    await syncEvents(db, "ukpn", [
+      normaliseUkpnPowerCut(
+        records.find((r) => r.incidentreference === "INCD-84593-N")!,
+      )!,
+    ]);
+
+    expect((await notify()).sent[0]!.text).toBe(
+      [
+        "⚡ Power cut — Home (SE20 7QS)",
+        "Fault reported 10:04 today. Homes off: 26.",
+        "Expected back: 16:30 today.",
+        "",
+        "Report or get updates: call 105 (free)",
+        "🗺 Live map: https://www.ukpowernetworks.co.uk/power-cut",
+        "",
+        "Source: UK Power Networks",
+      ].join("\n"),
+    );
   });
 
   it("does not end a cut while it is still listed", async () => {

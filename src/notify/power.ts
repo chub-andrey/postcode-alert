@@ -1,6 +1,6 @@
 import type pg from "pg";
 import type { Channel } from "../channels/channel.js";
-import { SOURCE } from "../ingest/nged-power-cuts.js";
+import { powerOperator } from "../power-operators.js";
 import { type PowerItem, powerMessage } from "../messages/power.js";
 import { inQuietHours } from "./flood.js";
 import { sendTo } from "./send.js";
@@ -9,7 +9,7 @@ import { sendTo } from "./send.js";
 // messages go out on a later run. Matching is exact: the postcode is in the cut's list.
 //   new cut for this postcode          → alert (faults break quiet hours)
 //   restoration time appears or moves  → update, if it moved more than an hour
-//   cut no longer listed               → "power should be back", only to people told
+//   cut, or this postcode, no longer listed → "power should be back", only to people told
 // For power cuts, deliveries.version numbers the messages sent per event and person.
 
 /** Tell people power is back for this long after a cut ended. */
@@ -24,6 +24,7 @@ export interface PowerNotifyResult {
 
 interface Row {
   event_id: string;
+  source: string;
   status: "active" | "ended";
   severity: "fault" | "planned";
   etr: Date | null;
@@ -31,6 +32,8 @@ interface Row {
   valid_to: Date | null;
   homes_off: number | null;
   subscription_id: string;
+  /** Whether the postcode is on the cut's list now. */
+  listed: boolean;
   label: string;
   postcode: string;
   channel: string;
@@ -53,32 +56,38 @@ export async function notifyPowerCuts(
 ): Promise<PowerNotifyResult> {
   const now = options.now ?? new Date();
   const rows = await db.query<Row>(
-    `SELECT e.id AS event_id, e.status, e.severity, e.etr, e.valid_from, e.valid_to, e.homes_off,
+    `SELECT e.id AS event_id, e.source, e.status, e.severity, e.etr, e.valid_from, e.valid_to, e.homes_off,
             s.id AS subscription_id, s.label, s.postcode,
+            s.postcode = ANY (e.postcodes) AS listed,
             u.channel, u.channel_user_id,
             u.quiet_hours_start::text, u.quiet_hours_end::text,
             last.version AS told_version, last.severity AS told_kind, last.etr AS told_etr
      FROM events e
+     -- People whose postcode is listed, and people told before whose postcode has since
+     -- been taken off the list (the operator restores a cut in stages).
      JOIN subscriptions s ON s.postcode = ANY (e.postcodes)
+       OR EXISTS (SELECT 1 FROM deliveries d0 WHERE d0.event_id = e.id AND d0.subscription_id = s.id)
      JOIN users u ON u.id = s.user_id AND u.blocked_at IS NULL
      LEFT JOIN LATERAL (
        SELECT d.version, d.severity, d.etr FROM deliveries d
        WHERE d.event_id = e.id AND d.subscription_id = s.id
        ORDER BY d.version DESC LIMIT 1
      ) last ON true
-     WHERE e.source = $1
-       AND (e.status = 'active' OR e.ended_at > $2::timestamptz - $3::interval)
-     ORDER BY s.id, e.id`,
-    [SOURCE, now, ENDED_WINDOW],
+     WHERE e.type = 'power_cut'
+       AND (e.status = 'active' OR e.ended_at > $1::timestamptz - $2::interval)
+     ORDER BY s.id, e.source, e.id`,
+    [now, ENDED_WINDOW],
   );
 
+  // One message per postcode and operator (a postcode is normally served by one operator).
   const bySubscription = new Map<string, Due[]>();
   for (const row of rows.rows) {
     const item = dueItem(row);
     if (!item) continue;
-    const list = bySubscription.get(row.subscription_id) ?? [];
+    const key = `${row.subscription_id} ${row.source}`;
+    const list = bySubscription.get(key) ?? [];
     list.push({ row, item });
-    bySubscription.set(row.subscription_id, list);
+    bySubscription.set(key, list);
   }
 
   const result: PowerNotifyResult = { sent: 0, held: 0, failed: 0 };
@@ -99,6 +108,7 @@ export async function notifyPowerCuts(
       first,
       due.map((d) => d.item),
       now,
+      powerOperator(first.source),
     );
     if ((await sendTo(db, options.channels, first, text)) !== "sent") {
       result.failed++;
@@ -126,12 +136,13 @@ export async function notifyPowerCuts(
 /** What this person should be told about this cut now, if anything. */
 function dueItem(row: Row): PowerItem | null {
   const planned = row.severity === "planned";
-  if (row.status === "ended") {
+  if (row.status === "ended" || !row.listed) {
     return row.told_version !== null && row.told_kind !== "restored"
       ? { kind: "restored", planned }
       : null;
   }
-  if (row.told_version === null) {
+  // Not told yet, or told it was over and the postcode is listed again.
+  if (row.told_version === null || row.told_kind === "restored") {
     return {
       kind: "new",
       planned,
@@ -141,7 +152,7 @@ function dueItem(row: Row): PowerItem | null {
       etr: row.etr,
     };
   }
-  if (planned || row.told_kind === "restored") return null;
+  if (planned) return null;
   const etr = row.etr?.getTime() ?? null;
   const told = row.told_etr?.getTime() ?? null;
   const moved =

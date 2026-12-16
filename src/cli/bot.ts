@@ -6,11 +6,12 @@ import { recheckUnknownFloodStatus } from "../flood-relevance.js";
 import { pollAirQuality } from "../ingest/poll-defra-aq.js";
 import { pollEaFloods } from "../ingest/poll-ea-flood.js";
 import { pollNgedPowerCuts } from "../ingest/poll-nged.js";
+import { pollUkpnPowerCuts } from "../ingest/poll-ukpn.js";
 import { notifyAirQuality } from "../notify/air-quality.js";
 import { notifyFloods } from "../notify/flood.js";
 import { notifyPowerCuts } from "../notify/power.js";
 
-// The test bot: answers people in Telegram, polls EA flood warnings and NGED power cuts every
+// The test bot: answers people in Telegram, polls EA flood warnings and NGED and UKPN power cuts every
 // 5 minutes and
 // the DEFRA air quality forecast every hour, and sends what is due.
 // Only one copy may run per bot token (Telegram allows one receiver).
@@ -81,12 +82,17 @@ async function round(): Promise<void> {
         ? `${clock()}  EA floods: OK, ${result.changes.length} warnings tracked`
         : `${clock()}  EA floods: FAILED (${result.error})`,
     );
-    const power = await pollNgedPowerCuts(client);
-    console.log(
-      power.ok
-        ? `${clock()}  NGED power cuts: OK, ${power.changes.length} cuts tracked`
-        : `${clock()}  NGED power cuts: FAILED (${power.error})`,
-    );
+    for (const [name, poll] of [
+      ["NGED", pollNgedPowerCuts],
+      ["UKPN", pollUkpnPowerCuts],
+    ] as const) {
+      const power = await poll(client);
+      console.log(
+        power.ok
+          ? `${clock()}  ${name} power cuts: OK, ${power.changes.length} cuts tracked`
+          : `${clock()}  ${name} power cuts: FAILED (${power.error})`,
+      );
+    }
     await recheckUnknownFloodStatus(client);
     // The forecast is issued once a day: once an hour is plenty.
     if (Date.now() - lastAirFetch >= AIR_INTERVAL_MS) {
