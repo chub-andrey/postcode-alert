@@ -55,6 +55,9 @@ export function createTelegramBot(options: TelegramBotOptions): Bot {
   bot.command("remove", async (ctx) =>
     send(ctx, await withLogic((l) => l.remove(chatOf(ctx)))),
   );
+  bot.command("support", async (ctx) =>
+    send(ctx, await withLogic((l) => l.support(chatOf(ctx)))),
+  );
   bot.command("status", async (ctx) =>
     send(ctx, await withLogic((l) => l.status(chatOf(ctx)))),
   );
@@ -89,6 +92,7 @@ export function createTelegramBot(options: TelegramBotOptions): Bot {
       await ctx
         .editMessageReplyMarkup({ reply_markup: undefined })
         .catch(() => {});
+    if (result.reply) await send(ctx, result.reply);
   });
 
   bot.catch((err) => {

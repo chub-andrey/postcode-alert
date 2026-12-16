@@ -91,14 +91,49 @@ describe("BotLogic", () => {
         "",
         "🕘 Past floods: no Flood Warnings for this area since 2006. (Environment Agency records)",
         "",
+        "Also sign up for free official flood warnings by phone, text or email: https://www.gov.uk/sign-up-for-flood-warnings",
+        "",
+        "Hard to get home insurance because of flood risk? Flood Re helps insurers offer lower-cost cover for many homes built before 2009: https://www.floodre.co.uk/find-an-insurer/",
+        "",
         "💨 Air pollution: no forecast yet. I'll tell you if it's forecast to be High.",
         "",
         "📻 If the internet or power goes down: BBC Radio London, 94.9 FM",
       ].join("\n"),
     );
+    expect(reply.buttons).toEqual([
+      [{ text: "What help can I get?", data: "help" }],
+    ]);
     expect((await logic.list("1")).text).toBe(
       "Your postcodes:\n• Home — SW1A 1AA: flood warning area",
     );
+  });
+
+  it("answers What help can I get? for the person's postcodes, from the button or /support", async () => {
+    const logic = bot();
+    // No postcodes yet: everything.
+    const all = (await logic.support("9")).text;
+    expect(all).toMatch(
+      /^🤝 What help can I get\?\n\n⚡ Power cuts\n\n💷 Off for 12 hours/,
+    );
+    expect(all).toContain("🤝 Over State Pension age");
+    expect(all).toContain("🌊 Floods\n\nHelp after a flood:");
+    expect(all).not.toContain("Flood Re helps insurers");
+
+    await logic.text("9", "sw1a 1aa");
+    await logic.text("9", "Home"); // in a flood warning area (fake EA)
+    const pressed = await logic.callback("9", "help");
+    expect(pressed.edit).toBeNull(); // the alert stays; only its button goes
+    expect(pressed.reply?.text).toContain("Flood Re helps insurers");
+    expect(pressed.reply?.text).toBe((await logic.support("9")).text);
+  });
+
+  it("leaves out flood help and the Cold Weather Payment where they do not apply", async () => {
+    const logic = bot();
+    await logic.text("8", "CF10 1AA"); // Wales in the fake lookup
+    await logic.text("8", "Work");
+    const text = (await logic.support("8")).text;
+    expect(text).not.toContain("Help after a flood:");
+    expect(text).toContain("⚡ Power cuts");
   });
 
   it("remembers the postcode between updates, each handled by a new BotLogic", async () => {

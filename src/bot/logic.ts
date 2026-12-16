@@ -3,6 +3,8 @@ import { checkFloodRelevance, floodAreaNamesNear } from "../flood-relevance.js";
 import { text } from "../messages/bot.js";
 import { airCardLine } from "../messages/air.js";
 import { radioLine } from "../messages/radio.js";
+import { FLOOD_RE, FLOOD_SIGN_UP, helpMessage } from "../messages/advice.js";
+import { HELP_BUTTON } from "../notify/send.js";
 import { floodHistoryLine } from "../messages/history.js";
 import { floodHistoryFor } from "../history/flood-history.js";
 import { statusMessage } from "../messages/status.js";
@@ -36,11 +38,15 @@ export interface Reply {
 export interface CallbackResult {
   /** Replaces the message that had the buttons; null leaves it as it is. */
   edit: string | null;
+  /** A new message to send after handling the press. */
+  reply?: Reply;
   /** Something changed that may make messages due (e.g. a new postcode). */
   subscriptionsChanged: boolean;
 }
 
 type Fetch = typeof fetch;
+
+const ukDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" });
 
 /** Chats that sent a postcode and now owe us a name for it. Outlives one update. */
 export type PendingPostcodes = Map<
@@ -84,6 +90,20 @@ export class BotLogic {
 
   help(): Reply {
     return { text: text.help };
+  }
+
+  /** "What help can I get?", for this person's postcodes (all of it if they have none). */
+  async support(chatId: string): Promise<Reply> {
+    const subs = await this.subscriptionsOf(chatId);
+    const any = subs.length === 0;
+    return {
+      text: helpMessage({
+        england: any || subs.some((s) => s.country === "England"),
+        floodWarningArea: subs.some((s) => s.floodStatus === "in_warning_area"),
+        outsideScotland: any || subs.some((s) => s.country !== "Scotland"),
+        today: ukDay.format(this.now()),
+      }),
+    };
   }
 
   cancel(chatId: string): Reply {
@@ -196,6 +216,13 @@ export class BotLogic {
               floodHistoryLine(
                 await floodHistoryFor(this.db, result.subscription.id, flood),
               ),
+              // Official flood warnings too, and insurance where homes can flood.
+              flood === "in_warning_area" || flood === "in_alert_area"
+                ? [
+                    FLOOD_SIGN_UP,
+                    ...(flood === "in_warning_area" ? [FLOOD_RE] : []),
+                  ].join("\n\n")
+                : null,
               airCardLine(
                 await airQualityFor(
                   this.db,
@@ -209,6 +236,7 @@ export class BotLogic {
             ]
               .filter((part) => part !== null)
               .join("\n\n"),
+            buttons: HELP_BUTTON,
           },
           added: true,
         };
@@ -320,6 +348,13 @@ export class BotLogic {
     }
     if (data === "del:no")
       return { edit: text.cancelled, subscriptionsChanged: false };
+    // Under alerts and the card: the alert stays, the help comes as a new message.
+    if (data === "help")
+      return {
+        edit: null,
+        reply: await this.support(chatId),
+        subscriptionsChanged: false,
+      };
     return none;
   }
 

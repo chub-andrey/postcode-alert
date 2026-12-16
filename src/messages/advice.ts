@@ -258,3 +258,29 @@ export function coldWeatherPayment(today: string): string | null {
     "More: https://www.gov.uk/cold-weather-payment",
   ].join("\n");
 }
+
+export interface HelpFor {
+  /** Any postcode in England (flood help, GOV.UK pages, are for England). */
+  england: boolean;
+  /** Any postcode in a flood warning area. */
+  floodWarningArea: boolean;
+  /** Any postcode outside Scotland (Cold Weather Payment). */
+  outsideScotland: boolean;
+  /** Today, UK date (YYYY-MM-DD). */
+  today: string;
+}
+
+/** "What help can I get?": what may be owed or offered, by the person's postcodes. */
+export function helpMessage(f: HelpFor): string {
+  return [
+    "🤝 What help can I get?",
+    "⚡ Power cuts",
+    powerCompensation(),
+    PRIORITY_SERVICES,
+    ...(f.england ? ["🌊 Floods", floodHelp()] : []),
+    ...(f.floodWarningArea ? [FLOOD_RE] : []),
+    ...(f.outsideScotland ? [coldWeatherPayment(f.today)] : []),
+  ]
+    .filter((p): p is string => p !== null)
+    .join("\n\n");
+}
