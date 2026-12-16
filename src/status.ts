@@ -8,6 +8,7 @@ import { SOURCE as FLOOD_SOURCE } from "./ingest/ea-flood.js";
 import { SOURCE as WEATHER_SOURCE } from "./ingest/met-office-warnings.js";
 import { type ActiveWeather, weatherWarningsFor } from "./notify/weather.js";
 import { SOURCE as NGED_SOURCE } from "./ingest/nged-power-cuts.js";
+import { staleMs } from "./feeds.js";
 import { networkOperatorFor } from "./network-areas.js";
 import { OTHER_OPERATORS, POWER_OPERATORS } from "./power-operators.js";
 import type { RadioTip } from "./radio/radio.js";
@@ -19,13 +20,6 @@ import { parseUkLocalTime as ukLocal } from "./time.js";
 // What is happening at one postcode right now, for /status. Every part says whether its
 // feed is working, so "no data" never reads as "all clear".
 
-/** A feed that has not succeeded for this long (or is failing now) counts as down. */
-const STALE_MS: Record<string, number> = {
-  [FLOOD_SOURCE]: 20 * 60_000,
-  ...Object.fromEntries(POWER_OPERATORS.map((o) => [o.source, 20 * 60_000])),
-  [AQ_SOURCE]: 3 * 3_600_000,
-  [WEATHER_SOURCE]: 10 * 60_000,
-};
 const FORECAST_STALE_MS = 48 * 3_600_000;
 /** How often the bot polls floods and power cuts (src/cli/bot.ts). */
 export const POLL_MS = 5 * 60_000;
@@ -132,7 +126,7 @@ export async function postcodeStatus(
     return (
       !!h?.last_success_at &&
       h.consecutive_failures === 0 &&
-      now.getTime() - h.last_success_at.getTime() <= STALE_MS[source]!
+      now.getTime() - h.last_success_at.getTime() <= staleMs(source)
     );
   };
 

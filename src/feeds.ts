@@ -1,0 +1,42 @@
+import { SOURCE as AQ_SOURCE } from "./ingest/defra-air-quality.js";
+import { SOURCE as FLOOD_SOURCE } from "./ingest/ea-flood.js";
+import { SOURCE as WEATHER_SOURCE } from "./ingest/met-office-warnings.js";
+import { POWER_OPERATORS } from "./power-operators.js";
+
+// Every data source the bot polls, with how long it may go without a successful fetch
+// before it counts as down (a few missed polls, so one blip is not an outage).
+
+export interface Feed {
+  source: string;
+  name: string;
+  staleMs: number;
+}
+
+export const FEEDS: Feed[] = [
+  {
+    source: FLOOD_SOURCE,
+    name: "Environment Agency flood warnings",
+    staleMs: 20 * 60_000,
+  },
+  ...POWER_OPERATORS.map((o) => ({
+    source: o.source,
+    name: `${o.name} power cuts`,
+    staleMs: 20 * 60_000,
+  })),
+  {
+    source: WEATHER_SOURCE,
+    name: "Met Office weather warnings",
+    staleMs: 10 * 60_000,
+  },
+  {
+    source: AQ_SOURCE,
+    name: "DEFRA air quality forecast",
+    staleMs: 3 * 3_600_000,
+  },
+];
+
+export function staleMs(source: string): number {
+  const feed = FEEDS.find((f) => f.source === source);
+  if (!feed) throw new Error(`Unknown feed ${source}`);
+  return feed.staleMs;
+}

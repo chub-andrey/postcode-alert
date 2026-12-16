@@ -17,6 +17,8 @@ import {
 } from "../ingest/poll-met-office.js";
 import { SOURCE as WEATHER_SOURCE } from "../ingest/met-office-warnings.js";
 import { notifyWeather } from "../notify/weather.js";
+import { checkFeeds, type MaintainerSend } from "../maintainer/feed-alerts.js";
+import { monthlyRadioCheck } from "../maintainer/monthly.js";
 import { WEATHER_POLL_MS } from "../status.js";
 import { notifyAirQuality } from "../notify/air-quality.js";
 import { notifyFloods } from "../notify/flood.js";
@@ -34,6 +36,7 @@ let lastAirFetch = 0;
 
 const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
 const metOfficeKey = process.env.METOFFICE_NSWWS_API_KEY?.trim();
+const maintainerChat = process.env.MAINTAINER_TELEGRAM_CHAT_ID?.trim();
 const weatherState = newMetOfficePollState();
 /** The last Met Office poll, reported in each 5-minute round. */
 let weatherReport = metOfficeKey
@@ -70,6 +73,12 @@ const bot = createTelegramBot({
   onSubscriptionsChanged: () => serially(sendDue),
 });
 const channels = { telegram: telegramChannel(bot.api) };
+
+/** Feed failures and maintenance notes go to the maintainer's own chat, or only to the log. */
+const toMaintainer: MaintainerSend = async (text) => {
+  console.log(`${clock()}  To maintainer: ${text.split("\n")[0]}`);
+  if (maintainerChat) await channels.telegram.send(maintainerChat, text);
+};
 
 async function sendDue(): Promise<void> {
   const client = await pool.connect();
@@ -115,6 +124,8 @@ async function round(): Promise<void> {
       );
     }
     console.log(`${clock()}  Met Office warnings: ${weatherReport}`);
+    await checkFeeds(client, toMaintainer);
+    await monthlyRadioCheck(client, toMaintainer);
     await recheckUnknownFloodStatus(client);
     await fillMissingPlaces(client);
     // The forecast is issued once a day: once an hour is plenty.
@@ -166,6 +177,11 @@ function clock(): string {
 const me = await bot.api.getMe();
 await setUpProfile(bot);
 console.log(`Bot @${me.username} is running. Press Ctrl+C to stop.`);
+if (!maintainerChat) {
+  console.warn(
+    "MAINTAINER_TELEGRAM_CHAT_ID is not set: feed failures will only be logged.",
+  );
+}
 
 serially(weatherRound);
 serially(round);
