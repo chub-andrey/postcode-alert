@@ -1,4 +1,4 @@
-import { type Api, GrammyError } from "grammy";
+import { type Api, GrammyError, InlineKeyboard } from "grammy";
 import { type Channel, RecipientGoneError } from "./channel.js";
 
 /** Telegram's limit for one message. Our texts are far shorter; this guards against surprises. */
@@ -11,11 +11,22 @@ export const MAX_MESSAGE_LENGTH = 4096;
 export function telegramChannel(api: Api): Channel {
   return {
     name: "telegram",
-    async send(chatId, text) {
-      for (const part of splitOnLines(text, MAX_MESSAGE_LENGTH)) {
+    async send(chatId, text, buttons) {
+      const parts = splitOnLines(text, MAX_MESSAGE_LENGTH);
+      for (const [i, part] of parts.entries()) {
+        // Buttons go under the last part, where the message ends.
+        const keyboard =
+          buttons && i === parts.length - 1
+            ? InlineKeyboard.from(
+                buttons.map((row) =>
+                  row.map((b) => InlineKeyboard.text(b.text, b.data)),
+                ),
+              )
+            : undefined;
         try {
           await api.sendMessage(chatId, part, {
             link_preview_options: { is_disabled: true },
+            ...(keyboard ? { reply_markup: keyboard } : {}),
           });
         } catch (err) {
           if (isGone(err))

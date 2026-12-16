@@ -10,7 +10,7 @@ import {
   type NotifyOptions,
   type NotifyResult,
 } from "./flood.js";
-import { sendTo } from "./send.js";
+import { HELP_BUTTON, sendTo } from "./send.js";
 
 // Sends Met Office warning messages that are due, from state like the flood notifier:
 // a new warning whose area covers the postcode, a new version or level of one already
@@ -106,6 +106,9 @@ export async function notifyWeather(
       options.channels,
       row,
       weatherMessage(row, decision, now),
+      decision.kind === "new" || decision.kind === "updated"
+        ? HELP_BUTTON
+        : undefined,
     );
     if (outcome !== "sent") {
       result.failed++;

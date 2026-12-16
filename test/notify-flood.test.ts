@@ -219,6 +219,26 @@ describe("notifyFloods", () => {
     expect(removed.sent[0]!.text).not.toContain("ℹ️ What to do in a flood");
   });
 
+  it("puts the What help can I get? button under the alert", async () => {
+    await subscribe();
+    await syncEvents(db, "ea_flood", [warning(WARNING_AREA, "flood_warning")]);
+    const buttons: unknown[] = [];
+    const channel: Channel = {
+      name: "test",
+      async send(_to, _text, b) {
+        buttons.push(b);
+      },
+    };
+    await notifyFloods(db, {
+      channels: { telegram: channel },
+      now: NOON,
+      fetchFn: noFetch,
+    });
+    expect(buttons).toEqual([
+      [[{ text: "What help can I get?", data: "help" }]],
+    ]);
+  });
+
   it("adds the local radio station to a Severe Flood Warning only", async () => {
     await subscribe();
     await db.query("UPDATE subscriptions SET region = 'London'");

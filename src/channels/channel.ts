@@ -2,8 +2,21 @@
 // depends on a specific one.
 export interface Channel {
   readonly name: string;
-  /** Sends one message. Throws if it was not delivered, so it is retried later. */
-  send(channelUserId: string, text: string): Promise<void>;
+  /**
+   * Sends one message, with optional buttons under it. Throws if it was not delivered, so it
+   * is retried later. A channel without buttons ignores them.
+   */
+  send(
+    channelUserId: string,
+    text: string,
+    buttons?: ChannelButton[][],
+  ): Promise<void>;
+}
+
+/** A button under a message; pressing it sends `data` back to the bot. */
+export interface ChannelButton {
+  text: string;
+  data: string;
 }
 
 /** Thrown by a channel when this person can no longer be reached (blocked us, left). */

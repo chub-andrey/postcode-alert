@@ -7,7 +7,7 @@ import {
   type PlaceRow,
   radioForRow,
 } from "../radio/subscription-radio.js";
-import { sendTo } from "./send.js";
+import { HELP_BUTTON, sendTo } from "./send.js";
 import { riverLevelFor } from "../river-levels.js";
 import {
   type FloodItem,
@@ -131,6 +131,7 @@ export async function notifyFloods(
       options.channels,
       first,
       floodMessage({ ...first, radio: radioForRow(first) }, items),
+      HELP_BUTTON,
     );
     if (outcome !== "sent") {
       result.failed++;

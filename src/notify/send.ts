@@ -1,5 +1,14 @@
 import type pg from "pg";
-import { type Channel, RecipientGoneError } from "../channels/channel.js";
+import {
+  type Channel,
+  type ChannelButton,
+  RecipientGoneError,
+} from "../channels/channel.js";
+
+/** Under alerts: opens "What help can I get?" (handled in src/bot/logic.ts). */
+export const HELP_BUTTON: ChannelButton[][] = [
+  [{ text: "What help can I get?", data: "help" }],
+];
 
 // Sends one message to one person. Never throws: one failure must not stop a round.
 
@@ -10,6 +19,7 @@ export async function sendTo(
   channels: Record<string, Channel>,
   to: { channel: string; channel_user_id: string },
   text: string,
+  buttons?: ChannelButton[][],
 ): Promise<SendOutcome> {
   const channel = channels[to.channel];
   if (!channel) {
@@ -17,7 +27,7 @@ export async function sendTo(
     return "failed";
   }
   try {
-    await channel.send(to.channel_user_id, text);
+    await channel.send(to.channel_user_id, text, buttons);
     await db.query(
       "UPDATE users SET last_pushed_at = now() WHERE channel = $1 AND channel_user_id = $2",
       [to.channel, to.channel_user_id],

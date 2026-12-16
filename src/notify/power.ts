@@ -8,7 +8,7 @@ import {
 } from "../radio/subscription-radio.js";
 import { type PowerItem, powerMessage } from "../messages/power.js";
 import { inQuietHours } from "./flood.js";
-import { sendTo } from "./send.js";
+import { HELP_BUTTON, sendTo } from "./send.js";
 
 // Power cut messages, worked out from state (events + deliveries), so held or failed
 // messages go out on a later run. Matching is exact: the postcode is in the cut's list.
@@ -115,7 +115,9 @@ export async function notifyPowerCuts(
       now,
       powerOperator(first.source),
     );
-    if ((await sendTo(db, options.channels, first, text)) !== "sent") {
+    if (
+      (await sendTo(db, options.channels, first, text, HELP_BUTTON)) !== "sent"
+    ) {
       result.failed++;
       continue;
     }
