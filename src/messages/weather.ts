@@ -6,6 +6,7 @@ import {
   type WeatherLevel,
   weatherLevelName,
 } from "../ingest/met-office-warnings.js";
+import { weatherAdvice } from "./advice.js";
 import { when } from "./power.js";
 
 export const WARNINGS_URL =
@@ -32,6 +33,8 @@ export type WeatherItem =
       previousLevel: WeatherLevel | null;
       /** e.g. "Amber warning of wind". */
       title: string;
+      /** Met Office weather type codes, e.g. ["RAIN", "WIND"]. */
+      types?: string[];
       validFrom: Date;
       validTo: Date;
       /** The Met Office text as received, one paragraph per line. */
@@ -82,6 +85,10 @@ export function weatherMessage(
     "",
     ...item.text.split("\n"),
     "",
+    // What to do: on a new warning or a raised level, not on every update.
+    ...(item.kind === "new" || raised
+      ? [weatherAdvice(item.level, item.types ?? []), ""]
+      : []),
     `🗺 Map and details: ${WARNINGS_URL}`,
     "",
     source(item.issuedAt, now),

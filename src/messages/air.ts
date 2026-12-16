@@ -2,6 +2,7 @@
 // Facts come from the DEFRA forecast; advice is GOV.UK's, linked rather than rewritten.
 
 import type { DaqiBand } from "../ingest/defra-air-quality.js";
+import { AIR_ADVICE } from "./advice.js";
 
 export interface AirDay {
   date: string;
@@ -20,11 +21,6 @@ const BAND_NAMES: Record<DaqiBand, string> = {
   high: "High",
   very_high: "Very High",
 };
-
-const ADVICE_URL =
-  "https://www.gov.uk/government/publications/health-effects-of-air-pollution/health-advice-for-the-daily-air-quality-index-daqi";
-const WHO =
-  "Matters most for people with lung or heart conditions and older people.";
 
 export type AirChange = "new" | "raised" | "lowered" | "improving";
 
@@ -59,15 +55,7 @@ export function airMessage(
       : change === "lowered"
         ? `🔻 Air pollution forecast lowered to ${BAND_NAMES[worst]} — ${where}`
         : `💨 ${BAND_NAMES[worst]} air pollution forecast — ${where}`;
-  return [
-    heading,
-    ...dayLines,
-    "",
-    WHO,
-    `ℹ️ Health advice: ${ADVICE_URL}`,
-    "",
-    source,
-  ].join("\n");
+  return [heading, ...dayLines, "", AIR_ADVICE, "", source].join("\n");
 }
 
 /** The postcode card's air quality line. */

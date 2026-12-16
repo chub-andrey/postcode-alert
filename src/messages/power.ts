@@ -3,6 +3,12 @@
 
 import type { PowerOperator } from "../power-operators.js";
 import type { RadioTip } from "../radio/radio.js";
+import {
+  PLANNED_CUT_ADVICE,
+  POWER_CUT_ADVICE,
+  PRIORITY_SERVICES,
+  powerCompensation,
+} from "./advice.js";
 import { radioLine } from "./radio.js";
 
 export type PowerItem =
@@ -15,8 +21,14 @@ export type PowerItem =
       homesOff: number | null;
       etr: Date | null;
     }
-  | { kind: "etr"; etr: Date | null; was: Date | null }
-  | { kind: "restored"; planned: boolean };
+  | {
+      kind: "etr";
+      etr: Date | null;
+      was: Date | null;
+      /** When the fault was reported, for compensation after 12 hours. */
+      since?: Date | null;
+    }
+  | { kind: "restored"; planned: boolean; since?: Date | null };
 
 export interface PowerRecipient {
   label: string;
@@ -25,6 +37,9 @@ export interface PowerRecipient {
 }
 
 const HELP = "Report or get updates: call 105 (free)";
+const FAULT_HELP =
+  "Report it or get updates: call 105 (free). Don't assume they already know.";
+const TWELVE_HOURS = 12 * 3_600_000;
 
 /** One message for one postcode, covering every power cut change in this round. */
 export function powerMessage(
@@ -39,9 +54,21 @@ export function powerMessage(
   const parts = items.map((item) => itemText(item, where, now));
   const needsHelp = items.some((i) => i.kind !== "restored");
   const radio = needsHelp ? radioLine(to.radio ?? null) : null;
+  const newFault = items.some((i) => i.kind === "new" && !i.planned);
+  const newPlanned = items.some((i) => i.kind === "new" && i.planned);
+  // A fault that has lasted 12 hours: compensation, once per message.
+  const long = items.some(
+    (i) =>
+      (i.kind === "etr" || (i.kind === "restored" && !i.planned)) &&
+      i.since &&
+      now.getTime() - i.since.getTime() >= TWELVE_HOURS,
+  );
   return [
     ...parts,
-    ...(needsHelp ? [`${HELP}\n${map}`] : []),
+    ...(newFault ? [POWER_CUT_ADVICE] : []),
+    ...(newPlanned ? [PLANNED_CUT_ADVICE, PRIORITY_SERVICES] : []),
+    ...(long ? [powerCompensation()] : []),
+    ...(needsHelp ? [`${newFault ? FAULT_HELP : HELP}\n${map}`] : []),
     ...(radio ? [radio] : []),
     source,
   ].join("\n\n");

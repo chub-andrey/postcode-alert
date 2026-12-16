@@ -38,6 +38,7 @@ interface Row {
   ended_at: Date | null;
   issued: string | null;
   change: string | null;
+  types: string[] | null;
   covers: boolean;
   subscription_id: string;
   label: string;
@@ -60,6 +61,7 @@ export async function notifyWeather(
             e.valid_from, e.valid_to, e.ended_at,
             e.raw->'properties'->>'issuedDate' AS issued,
             e.raw->'properties'->>'warningUpdateDescription' AS change,
+            e.raw->'properties'->'weatherType' AS types,
             ST_Intersects(e.geometry, s.location) AS covers,
             s.id AS subscription_id, s.label, s.postcode,
             u.channel, u.channel_user_id,
@@ -159,6 +161,7 @@ function decide(row: Row, now: Date): WeatherItem | "silent" | null {
     level: row.severity,
     previousLevel: toldLevel,
     title: row.title,
+    types: row.types ?? [],
     validFrom: row.valid_from,
     validTo: row.valid_to,
     text: row.details ?? "",

@@ -171,11 +171,52 @@ describe("notifyFloods", () => {
         "",
         "Who to call: Floodline 0345 988 1188",
         "🗺 Full warning and map: https://check-for-flooding.service.gov.uk/target-area/063FWT23WestminC",
-        "ℹ️ What to do in a flood: https://www.gov.uk/help-during-flood",
+        "",
+        "What to do now:",
+        "• Move your family, pets and important items upstairs or to higher ground",
+        "• Turn off gas, electricity and water if it's safe. Don't touch an electrical switch if you're standing in water",
+        "• Use flood protection (barriers, air brick covers) if you have it",
+        "• Don't drive through flood water",
+        "• Follow advice from your council and the emergency services: you may be asked to leave",
+        "More: https://www.gov.uk/help-during-flood",
         "",
         "Source: Environment Agency",
       ].join("\n"),
     );
+  });
+
+  it("gives advice for new and raised levels, the link alone otherwise, and After a flood on removal", async () => {
+    await subscribe();
+    await syncEvents(db, "ea_flood", [warning(WARNING_AREA, "flood_alert")]);
+    const alert = await notify();
+    await syncEvents(db, "ea_flood", [warning(WARNING_AREA, "flood_warning")]);
+    const raised = await notify();
+    await syncEvents(db, "ea_flood", [warning(WARNING_AREA, "flood_alert")]);
+    const lowered = await notify();
+    await syncEvents(db, "ea_flood", [
+      warning(WARNING_AREA, "severe_flood_warning"),
+    ]);
+    const severe = await notify();
+    await syncEvents(db, "ea_flood", [warning(WARNING_AREA, "ended")]);
+    const removed = await notify();
+
+    expect(alert.sent[0]!.text).toContain(
+      "What to do now:\n• Be ready to follow your flood plan",
+    );
+    expect(raised.sent[0]!.text).toContain(
+      "• Move your family, pets and important items upstairs",
+    );
+    expect(lowered.sent[0]!.text).not.toContain("What to do now:");
+    expect(lowered.sent[0]!.text).toContain(
+      "ℹ️ What to do in a flood: https://www.gov.uk/help-during-flood",
+    );
+    expect(severe.sent[0]!.text).toContain(
+      "🆘 Danger to life.\n• Call 999 if you or someone else is in immediate danger",
+    );
+    expect(removed.sent[0]!.text).toContain(
+      "Before you go back:\n• Check with the emergency services that it's safe to return",
+    );
+    expect(removed.sent[0]!.text).not.toContain("ℹ️ What to do in a flood");
   });
 
   it("adds the local radio station to a Severe Flood Warning only", async () => {

@@ -349,6 +349,8 @@ describe("notifyWeather", () => {
           "Test line two: some short power cuts may occur.",
           "Test further details.",
           "",
+          "🟡 Yellow: Read the warning to check if it could affect you.",
+          "",
           "🗺 Map and details: https://weather.metoffice.gov.uk/warnings-and-advice/uk-warnings",
           "",
           "Source: Met Office Weather Warnings, issued 09:30 today. © Crown copyright 2026, Met Office",
@@ -379,6 +381,20 @@ describe("notifyWeather", () => {
     );
     expect(raised).toMatch(
       /^🔺 Yellow warning raised to Amber warning of wind — Home \(SY10 8PG\)\n/,
+    );
+    // Advice on a new warning and a raised level, not on an update at the same level.
+    expect(updated).not.toContain("🟡 Yellow: Read the warning");
+    expect(raised).toContain(
+      [
+        "🟠 Amber: Think about changing your plans and act to protect yourself and your property.",
+        "• Secure or bring in bins, garden furniture and trampolines",
+        "• Stay indoors as much as you can. Don't walk or shelter close to buildings and trees",
+        "• If you must drive, slow down and give cyclists, motorbikes, lorries and buses more room",
+        "• At the coast, keep back from large waves. Emergency: 999, ask for the Coastguard",
+        "More: https://weather.metoffice.gov.uk/warnings-and-advice/seasonal-advice/stay-safe-in-strong-wind",
+        "",
+        "🗺 Map and details:",
+      ].join("\n"),
     );
   });
 

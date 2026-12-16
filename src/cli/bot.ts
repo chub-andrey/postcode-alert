@@ -21,6 +21,7 @@ import { notifyCheckIns } from "../notify/checkin.js";
 import { refreshRiverLevels } from "../river-levels.js";
 import { checkFeeds, type MaintainerSend } from "../maintainer/feed-alerts.js";
 import {
+  monthlyEntitlementsReminder,
   monthlyFloodArchiveReminder,
   monthlyRadioCheck,
 } from "../maintainer/monthly.js";
@@ -164,6 +165,7 @@ async function round(): Promise<void> {
     await checkFeeds(client, toMaintainer);
     await checkFloodOutlines(client, report);
     await monthlyRadioCheck(client, toMaintainer);
+    await monthlyEntitlementsReminder(client, toMaintainer);
     await monthlyFloodArchiveReminder(
       client,
       toMaintainer,

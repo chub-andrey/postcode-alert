@@ -143,7 +143,7 @@ function dueItem(row: Row): PowerItem | null {
   const planned = row.severity === "planned";
   if (row.status === "ended" || !row.listed) {
     return row.told_version !== null && row.told_kind !== "restored"
-      ? { kind: "restored", planned }
+      ? { kind: "restored", planned, since: row.valid_from }
       : null;
   }
   // Not told yet, or told it was over and the postcode is listed again.
@@ -162,5 +162,7 @@ function dueItem(row: Row): PowerItem | null {
   const told = row.told_etr?.getTime() ?? null;
   const moved =
     etr !== null && (told === null || Math.abs(etr - told) > ETR_MOVE_MS);
-  return moved ? { kind: "etr", etr: row.etr, was: row.told_etr } : null;
+  return moved
+    ? { kind: "etr", etr: row.etr, was: row.told_etr, since: row.valid_from }
+    : null;
 }
