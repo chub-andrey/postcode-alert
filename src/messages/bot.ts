@@ -2,6 +2,8 @@
 // Plain text only (no HTML), so a long message can never break on a cut tag.
 
 import type { FloodStatus } from "../subscriptions.js";
+import type { HomeRisk } from "../home-risk.js";
+import type { RiskBand } from "../ingest/ea-home-risk.js";
 import { type FloodSeverity, floodSeverityName } from "./flood.js";
 
 export const BOT_DESCRIPTION =
@@ -115,13 +117,52 @@ export const text = {
     "Send a location (📎, then Location), or /cancel to keep going by the postcode.",
   homeTooFar: (postcode: string, km: string) =>
     `That spot is ${km} km from ${postcode}. Send the spot of your home at that postcode, or /cancel.`,
-  homeSaved: (label: string, postcode: string, flood: FloodStatus) =>
+  homeSaved: (
+    label: string,
+    postcode: string,
+    flood: FloodStatus,
+    risk: HomeRisk | null = null,
+  ) =>
     [
       `✅ Saved your home's spot for ${label} — ${postcode}.`,
       homeFlood(flood),
+      ...(risk ? ["", homeRiskText(risk)] : []),
     ].join("\n"),
   homeNotAsked: "To set your home's exact spot, send /home.",
 };
+
+const BANDS: Record<RiskBand, string> = {
+  High: "High, more than 3.3% chance of flooding each year",
+  Medium: "Medium, 1% to 3.3% chance each year",
+  Low: "Low, 0.1% to 1% chance each year",
+  "Very low": "Very low, less than 0.1% chance each year",
+};
+
+/**
+ * What the official maps say about the home's spot: the long-term risk band, and how the
+ * ground there compares with the nearest edge of the flood area. A guide, never a promise.
+ */
+export function homeRiskText(risk: HomeRisk): string {
+  const lines = [
+    `📊 Long-term flood risk from rivers and the sea at your home: ${BANDS[risk.band]} (Environment Agency).`,
+  ];
+  if (risk.homeGround !== null && risk.edge && risk.edge.ground !== null) {
+    const diff = risk.homeGround - risk.edge.ground;
+    const metres = Math.abs(diff).toFixed(1);
+    const where = `the edge of the flood area, ${Math.round(risk.edge.metres)} m away`;
+    lines.push(
+      diff >= 1
+        ? `⛰ The ground at your home is about ${metres} m higher than at ${where}.`
+        : diff <= -1
+          ? `⚠️ The ground at your home is about ${metres} m lower than at ${where}.`
+          : `The ground at your home is about level with ${where}.`,
+    );
+  }
+  lines.push(
+    "This comes from official maps and is a guide only: water can reach places they miss. If it is rising near you, follow the warnings.",
+  );
+  return lines.join("\n");
+}
 
 /** What the home's own spot means for flood alerts. A hint, never a promise of safety. */
 function homeFlood(flood: FloodStatus): string {

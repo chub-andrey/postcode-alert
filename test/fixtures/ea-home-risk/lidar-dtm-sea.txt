@@ -1,0 +1,24 @@
+Grid bounds: GeneralBounds[(-1.0000242033746125, 50.49998005350338), (-0.9999811501274697, 50.50001638294035)]
+Grid CRS: GEOGCS["WGS 84", 
+  DATUM["World Geodetic System 1984", 
+    SPHEROID["WGS 84", 6378137.0, 298.257223563, AUTHORITY["EPSG","7030"]], 
+    AUTHORITY["EPSG","6326"]], 
+  PRIMEM["Greenwich", 0.0, AUTHORITY["EPSG","8901"]], 
+  UNIT["degree", 0.017453292519943295], 
+  AXIS["Geodetic longitude", EAST], 
+  AXIS["Geodetic latitude", NORTH], 
+  AUTHORITY["EPSG","4326"]]
+Grid range: GeneralGridEnvelope[10..12, 11..14]
+Grid to world: PARAM_MT["Affine", 
+  PARAMETER["num_row", 3], 
+  PARAMETER["num_col", 3], 
+  PARAMETER["elt_0_0", 0.00001435108238094044], 
+  PARAMETER["elt_0_2", -1.0001605386572314], 
+  PARAMETER["elt_1_1", -0.00000908235924335088], 
+  PARAMETER["elt_1_2", 50.50011174771241]]
+Contents:
+Band 0:
+0.0 0.0 0.0
+0.0 0.0 0.0
+0.0 0.0 0.0
+0.0 0.0 0.0

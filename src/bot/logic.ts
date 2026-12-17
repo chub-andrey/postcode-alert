@@ -14,6 +14,7 @@ import { floodHistoryFor } from "../history/flood-history.js";
 import { statusMessage } from "../messages/status.js";
 import { radioForSubscription } from "../radio/subscription-radio.js";
 import { postcodeStatus } from "../status.js";
+import { checkHomeRisk } from "../home-risk.js";
 import { type MapImage, statusMaps } from "../map/status-maps.js";
 import type { TileSource } from "../map/render.js";
 import { airQualityFor } from "../notify/air-quality.js";
@@ -220,9 +221,16 @@ export class BotLogic {
       subscriptionId,
       this.fetchFn,
     );
+    // Official maps for the spot; if they do not answer, it is tried again in the background.
+    const risk = await checkHomeRisk(
+      this.db,
+      subscriptionId,
+      this.fetchFn,
+      this.now(),
+    );
     return {
       reply: {
-        text: text.homeSaved(sub.label, sub.postcode, flood),
+        text: text.homeSaved(sub.label, sub.postcode, flood, risk),
         keyboard: "remove",
       },
       changed: true,
