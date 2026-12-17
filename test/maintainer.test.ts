@@ -100,7 +100,48 @@ describe("checkFeeds", () => {
 
     await checkFeeds(db, box.send, NOW);
 
-    expect(box.sent[0]).toMatch(/^⚠️ Feed down: Met Office weather warnings\n/);
+    expect(box.sent[0]).toBe(
+      [
+        "⚠️ Feed quiet: Met Office weather warnings",
+        "Last worked: 09:49 today. No poll has failed: it has not been polled since, or its polls hang.",
+        'Users see "no data right now" for it in /status until it works again.',
+      ].join("\n"),
+    );
+  });
+
+  it("does not blame a feed for time the bot was asleep", async () => {
+    // The Mac slept from 09:49 to 09:58: the first round after waking finds Met Office
+    // quiet for 11 minutes, but the bot itself was not running for most of them.
+    await worked("met_office", minutesAgo(11));
+    const box = inbox();
+    const woke = minutesAgo(2);
+    await checkFeeds(db, box.send, NOW, woke);
+    expect(box.sent).toEqual([]);
+
+    // Still quiet 10 minutes after waking: now it is the feed.
+    await checkFeeds(
+      db,
+      box.send,
+      new Date(woke.getTime() + 11 * 60_000),
+      woke,
+    );
+    expect(box.sent[0]).toMatch(
+      /^⚠️ Feed quiet: Met Office weather warnings\n/,
+    );
+  });
+
+  it("stamps feed health with this process's clock, not the database's", async () => {
+    const at = new Date("2026-12-17T12:43:00Z");
+    await recordSuccess(db, "met_office", at);
+    await recordFailure(db, "ukpn", new Error("HTTP 503"), at);
+    const rows = await db.query<{ source: string; t: Date }>(
+      `SELECT source, coalesce(last_success_at, last_failure_at) AS t FROM feed_health
+       WHERE source IN ('met_office', 'ukpn') ORDER BY source`,
+    );
+    expect(rows.rows.map((r) => r.t.toISOString())).toEqual([
+      at.toISOString(),
+      at.toISOString(),
+    ]);
   });
 
   it("reports postcodes.io after failed lookups, but never as quiet", async () => {
