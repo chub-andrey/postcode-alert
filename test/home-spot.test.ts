@@ -6,7 +6,11 @@ import {
   type PendingPostcodes,
 } from "../src/bot/logic.js";
 import type { Channel, ChannelButton } from "../src/channels/channel.js";
-import { saveFloodArea, shouldAskForHome } from "../src/flood-relevance.js";
+import {
+  floodPointMetres,
+  saveFloodArea,
+  shouldAskForHome,
+} from "../src/flood-relevance.js";
 import type { AreaGeometry } from "../src/ingest/ea-flood-areas.js";
 import { syncEvents } from "../src/ingest/sync-events.js";
 import { notifyFloods } from "../src/notify/flood.js";
@@ -192,6 +196,68 @@ describe("flood alerts and the home's spot", () => {
     expect(sent[0]!.buttons).toEqual([
       [{ text: "What help can I get?", data: "help" }],
     ]);
+  });
+});
+
+describe("who gets a flood alert, at the 500 m and 50 m lines", () => {
+  // North edge at latitude 52.02; 0.001° of latitude is about 111 m here.
+  const north = (metres: number) => ({
+    lat: 52.02 + metres / 111_250,
+    lon: -1.0,
+  });
+
+  it("sends to a postcode 480 m from the area, not to one 520 m away", async () => {
+    const near = await subscribe(north(480));
+    await subscribe(north(520));
+
+    expect((await alert()).map((m) => m.to)).toEqual([near.chat]);
+  });
+
+  it("sends to a home 40 m from the area, not to one 60 m away, wherever the postcode is", async () => {
+    const near = await subscribe(north(100));
+    await setHome(near.id, north(40));
+    const out = await subscribe(north(100));
+    await setHome(out.id, north(60));
+    // A postcode far away whose home is inside: the home decides.
+    const moved = await subscribe(FAR_AWAY, "not_in_area");
+    await setHome(moved.id, EDGE_INSIDE);
+
+    expect((await alert()).map((m) => m.to).sort()).toEqual(
+      [near.chat, moved.chat].sort(),
+    );
+  });
+
+  it("measures how far the point is: 0 inside, metres near, none past 500 m or of the other kind", async () => {
+    const at = async (
+      where: { lat: number; lon: number },
+      kind: "warning" | "alert" = "warning",
+    ) => floodPointMetres(db, (await subscribe(where)).id, kind);
+    expect(await at(DEEP_INSIDE)).toBe(0);
+    expect(await at(north(1))).toBe(1); // just outside is not 0
+    expect(await at(north(110))).toBeGreaterThan(100);
+    expect(await at(north(110))).toBeLessThan(120);
+    expect(await at(north(480))).toBeLessThan(500);
+    expect(await at(north(520))).toBeNull();
+    expect(await at(FAR_AWAY)).toBeNull();
+    expect(await at(DEEP_INSIDE, "alert")).toBeNull();
+  });
+
+  it("checks the distances it relies on", async () => {
+    const d = async (at: { lat: number; lon: number }) =>
+      Number(
+        (
+          await db.query<{ m: number }>(
+            `SELECT ST_Distance(geometry, ST_MakePoint($1, $2)::geography) AS m
+             FROM flood_areas WHERE id = $3`,
+            [at.lon, at.lat, AREA],
+          )
+        ).rows[0]!.m,
+      );
+    expect(Math.round(await d(north(480)))).toBeGreaterThanOrEqual(475);
+    expect(await d(north(480))).toBeLessThan(500);
+    expect(await d(north(520))).toBeGreaterThan(500);
+    expect(await d(north(40))).toBeLessThan(50);
+    expect(await d(north(60))).toBeGreaterThan(50);
   });
 });
 

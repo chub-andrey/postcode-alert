@@ -37,6 +37,8 @@ npm run db:migrate      # create or update the tables
 npm test                # tests need the database running, but no internet
 ```
 
+`npm run test:mutation` runs mutation testing (StrykerJS) on the core: it makes small changes to the code, such as `<` to `<=`, and checks that some test fails for each. It is slow (about 35 minutes), so it is not part of `npm test`; the report is in `reports/mutation/index.html`.
+
 ### Try it on a real postcode
 
 `npm run try -- "SW1A 1AA"` looks the postcode up on postcodes.io, checks it against Environment Agency flood areas and shows any current flood warnings for it. It calls the live APIs and needs the local database (`npm run db:up`).

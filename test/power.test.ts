@@ -307,6 +307,36 @@ describe("notifyPowerCuts", () => {
     );
   });
 
+  it("sends planned work at night together with a new fault at the same postcode", async () => {
+    const chat = await subscribe("B37 7JL", ["22:00", "07:00"]);
+    await feed(FAULT, { ...PLANNED, postcode: "B37 7JL" });
+
+    const night = await notify(NIGHT);
+
+    expect(night.sent.map((m) => m.to)).toEqual([chat]);
+    expect(night.sent[0]!.text).toContain("Planned");
+    expect((await notify(NIGHT)).sent).toEqual([]);
+  });
+
+  it("says a new time only when it moves by more than an hour, and never for planned work", async () => {
+    await subscribe("B37 7JL");
+    await subscribe("SY8 4EJ");
+    await feed({ ...FAULT, etr: "2026-12-16T16:00:00" }, PLANNED);
+    await notify();
+
+    await feed({ ...FAULT, etr: "2026-12-16T17:00:00" }, PLANNED); // exactly an hour
+    expect((await notify()).sent).toEqual([]);
+    await feed(
+      { ...FAULT, etr: "2026-12-16T17:01:00" },
+      { ...PLANNED, etr: "2026-12-16T20:00:00" },
+    );
+    const sent = (await notify()).sent;
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.text).toMatch(
+      /^<b>🕒 Power back by 17:01 today: Home<\/b>\nB37 7JL/,
+    );
+  });
+
   it("holds 'power should be back' in quiet hours", async () => {
     await subscribe("B37 7JL", ["22:00", "07:00"]);
     await feed(FAULT);

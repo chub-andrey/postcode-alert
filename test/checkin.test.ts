@@ -175,6 +175,48 @@ describe("notifyCheckIns", () => {
     ).toBe(1);
   });
 
+  it.each([
+    ["2026-12-17T09:59:00Z", 0],
+    ["2026-12-17T10:00:00Z", 1],
+    ["2026-12-17T18:59:00Z", 1],
+    ["2026-12-17T19:00:00Z", 0],
+    ["2026-07-17T08:59:00Z", 0], // 09:59 BST
+    ["2026-07-17T09:00:00Z", 1], // 10:00 BST
+  ] as const)(
+    "at %s sends %i: only from 10:00 to 19:00 UK time",
+    async (at, n) => {
+      await person("1", daysAgo(400), [["Home", "SY10 8PG"]]);
+      const box = inbox();
+      await notifyCheckIns(db, { ...box, now: new Date(at) });
+      expect(box.sent).toHaveLength(n);
+    },
+  );
+
+  it("counts a failed send as failed, and tries again next time", async () => {
+    await person("1", daysAgo(40), [["Home", "SY10 8PG"]]);
+    const down: Channel = {
+      name: "test",
+      async send() {
+        throw new Error("network down");
+      },
+    };
+    const warn = console.warn;
+    console.warn = () => {};
+    try {
+      expect(
+        await notifyCheckIns(db, { channels: { telegram: down }, now: NOON }),
+      ).toEqual({ sent: 0, held: 0, failed: 1 });
+    } finally {
+      console.warn = warn;
+    }
+    const box = inbox();
+    expect(await notifyCheckIns(db, { ...box, now: NOON })).toEqual({
+      sent: 1,
+      held: 0,
+      failed: 0,
+    });
+  });
+
   it("says nothing while any feed is down or has never been polled", async () => {
     await person("1", daysAgo(40), [["Home", "SY10 8PG"]]);
     const box = inbox();

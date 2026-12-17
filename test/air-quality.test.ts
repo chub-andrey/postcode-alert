@@ -214,6 +214,25 @@ describe("the postcode card", () => {
     );
   });
 
+  it("shows today's level, not tomorrow's, and none from a stale forecast", async () => {
+    await forecast(2, 8);
+    const { id } = await subscribe();
+
+    expect((await airQualityFor(db, id, NOON))?.today).toMatchObject({
+      index: 2,
+      band: "low",
+    });
+    // Next day: Thursday's 8 is now today.
+    expect(
+      (await airQualityFor(db, id, new Date("2026-12-17T12:00:00Z")))?.today,
+    ).toMatchObject({ index: 8, band: "high" });
+    expect(
+      airCardLine(
+        await airQualityFor(db, id, new Date("2026-12-19T12:00:00Z")),
+      ),
+    ).toMatch(/no forecast yet/);
+  });
+
   it("says when there is no forecast yet", async () => {
     const { id } = await subscribe();
     expect(airCardLine(await airQualityFor(db, id, NOON))).toMatch(
