@@ -152,3 +152,14 @@ function clockOnly(d: Date | null, now: Date): string {
   const full = when(d, now);
   return full.endsWith(" today") ? full.slice(0, -" today".length) : full;
 }
+
+/** The caption of a map sent with /status: what is shaded, and whose pin it is. */
+export function statusMapCaption(
+  what: string,
+  place: { label: string; postcode: string; home: boolean },
+): string {
+  const pin = place.home
+    ? `your home (${place.label})`
+    : `${place.label} — ${place.postcode}`;
+  return `🗺 ${what} (shaded). 📍 ${pin}.`;
+}

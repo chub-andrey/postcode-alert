@@ -115,9 +115,13 @@ function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
+// OSM tiles for maps in alerts and /status, cached in memory for the life of the bot.
+const tiles = osmTiles();
+
 const bot = createTelegramBot({
   token,
   pool,
+  tiles,
   // A new postcode may already be under a warning: send it now, not in 5 minutes.
   onSubscriptionsChanged: () => serially(sendDue),
   onError: (err) =>
@@ -142,8 +146,7 @@ process.on("unhandledRejection", (err) => {
 /** Feeds this bot polls: without a key, Met Office warnings are not, and nothing waits on them. */
 const notifyOptions = {
   channels,
-  // OSM tiles for flood maps; cached in memory for the life of the bot.
-  tiles: osmTiles(),
+  tiles,
   feeds: FEEDS.map((f) => f.source).filter(
     (source) => metOfficeKey || source !== "met_office",
   ),

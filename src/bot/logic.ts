@@ -14,6 +14,8 @@ import { floodHistoryFor } from "../history/flood-history.js";
 import { statusMessage } from "../messages/status.js";
 import { radioForSubscription } from "../radio/subscription-radio.js";
 import { postcodeStatus } from "../status.js";
+import { type MapImage, statusMaps } from "../map/status-maps.js";
+import type { TileSource } from "../map/render.js";
 import { airQualityFor } from "../notify/air-quality.js";
 import { activeFloodsFor } from "../notify/flood.js";
 import { lookupPostcode, type PostcodeLookup } from "../postcodes-io.js";
@@ -39,6 +41,8 @@ export interface Reply {
   buttons?: Button[][];
   /** A keyboard under the text box: a button that sends the location, or remove it. */
   keyboard?: "location" | "remove";
+  /** Pictures sent after the text, e.g. maps of what is going on at a postcode. */
+  images?: MapImage[];
 }
 
 export interface CallbackResult {
@@ -46,6 +50,8 @@ export interface CallbackResult {
   edit: string | null;
   /** A new message to send after handling the press. */
   reply?: Reply;
+  /** Pictures sent after the edit or reply. */
+  images?: MapImage[];
   /** Something changed that may make messages due (e.g. a new postcode). */
   subscriptionsChanged: boolean;
 }
@@ -74,6 +80,8 @@ interface Deps {
   pendingHomes?: PendingHomes;
   lookup?: (input: string) => Promise<PostcodeLookup>;
   fetchFn?: Fetch;
+  /** Map tiles for /status maps; without them, /status is text only. */
+  tiles?: TileSource;
 }
 
 const CHANNEL = "telegram";
@@ -85,6 +93,7 @@ export class BotLogic {
   private readonly lookup: (input: string) => Promise<PostcodeLookup>;
   private readonly fetchFn: Fetch;
   private readonly now: () => Date;
+  private readonly tiles: TileSource | undefined;
 
   constructor(
     private readonly db: pg.ClientBase,
@@ -95,6 +104,7 @@ export class BotLogic {
     this.now = deps.now ?? (() => new Date());
     this.lookup = deps.lookup ?? ((input) => lookupPostcode(input));
     this.fetchFn = deps.fetchFn ?? fetch;
+    this.tiles = deps.tiles;
   }
 
   async start(chatId: string): Promise<Reply> {
@@ -405,13 +415,23 @@ export class BotLogic {
     const subs = await this.subscriptionsOf(chatId);
     if (subs.length === 0) return { text: text.noPostcodes };
     if (subs.length === 1)
-      return { text: await this.statusText(chatId, subs[0]!.id) };
+      return {
+        text: await this.statusText(chatId, subs[0]!.id),
+        images: await this.statusMaps(subs[0]!.id),
+      };
     return {
       text: text.statusPick,
       buttons: subs.map((s) => [
         { text: postcodeButton(s.label, s.postcode), data: `st:${s.id}` },
       ]),
     };
+  }
+
+  /** Maps only when something is going on at the postcode; none when all is quiet. */
+  private async statusMaps(subscriptionId: string): Promise<MapImage[]> {
+    return this.tiles
+      ? statusMaps(this.db, subscriptionId, this.tiles, this.now())
+      : [];
   }
 
   private async statusText(
@@ -444,11 +464,14 @@ export class BotLogic {
     const userId = await this.userId(chatId);
 
     const st = /^st:(\d+)$/.exec(data);
-    if (st)
+    if (st) {
+      const own = await this.ownSubscription(chatId, st[1]!);
       return {
         edit: await this.statusText(chatId, st[1]!),
+        ...(own ? { images: await this.statusMaps(own.id) } : {}),
         subscriptionsChanged: false,
       };
+    }
 
     const rm = /^rm:(\d+)$/.exec(data);
     if (rm) {
