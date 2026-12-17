@@ -9,6 +9,7 @@ import {
   checkFloodRelevance,
   floodAreaNamesNear,
   floodPointInside,
+  floodPointMetres,
   shouldAskForHome,
 } from "../flood-relevance.js";
 import {
@@ -391,9 +392,10 @@ export class BotLogic {
         const areas = kind
           ? await floodAreaNamesNear(this.db, result.subscription.id, kind)
           : [];
-        const inside = kind
-          ? await floodPointInside(this.db, result.subscription.id, kind)
-          : true;
+        const metres = kind
+          ? ((await floodPointMetres(this.db, result.subscription.id, kind)) ??
+            0)
+          : 0;
         // In or near a flood area: a close-up map shows where its edge is.
         const map =
           kind && this.tiles
@@ -416,7 +418,7 @@ export class BotLogic {
                 flood,
                 areas,
                 await activeFloodsFor(this.db, result.subscription.id),
-                inside,
+                metres,
               ),
               airCardLine(
                 await airQualityFor(
@@ -475,11 +477,22 @@ export class BotLogic {
     if (subs.length === 0) return { text: text.noPostcodes };
     return {
       text: text.list(
-        subs.map((s) => ({
-          label: s.label,
-          postcode: s.postcode,
-          flood: s.floodStatus,
-        })),
+        await Promise.all(
+          subs.map(async (s) => ({
+            label: s.label,
+            postcode: s.postcode,
+            flood: s.floodStatus,
+            inside:
+              s.floodStatus === "in_warning_area" ||
+              s.floodStatus === "in_alert_area"
+                ? await floodPointInside(
+                    this.db,
+                    s.id,
+                    s.floodStatus === "in_warning_area" ? "warning" : "alert",
+                  )
+                : true,
+          })),
+        ),
       ),
     };
   }

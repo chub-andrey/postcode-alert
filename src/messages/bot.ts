@@ -71,21 +71,29 @@ export const text = {
     flood: FloodStatus,
     areas: string[] = [],
     now: { severity: FloodSeverity; areaName: string }[] = [],
-    inside = true,
+    metres = 0,
   ) =>
     [
       b(`✅ Added: ${esc(label)} · ${esc(postcode)}`),
       "",
-      floodLine(flood, areas, inside),
+      floodLine(flood, areas, metres),
       ...rightNow(flood, now),
     ].join("\n"),
   noPostcodes:
     "You don't follow any postcodes yet. Send me one, e.g. SW1A 1AA.",
-  list: (items: { label: string; postcode: string; flood: FloodStatus }[]) =>
+  list: (
+    items: {
+      label: string;
+      postcode: string;
+      flood: FloodStatus;
+      inside: boolean;
+    }[],
+  ) =>
     [
       b("Your postcodes"),
       ...items.map(
-        (i) => `• ${esc(i.label)} · ${esc(i.postcode)}: ${floodShort(i.flood)}`,
+        (i) =>
+          `• ${esc(i.label)} · ${esc(i.postcode)}: ${floodShort(i.flood, i.inside)}`,
       ),
     ].join("\n"),
   removePick: "Which postcode should I stop alerts for?",
@@ -117,7 +125,7 @@ export const text = {
     "There's nothing to delete: I don't hold any data about you.",
 
   // --- The home's exact spot (only for postcodes on the edge of a flood area) ---
-  homeOffer: `📍 ${b("This postcode is on the edge of a flood area.")} Some homes are in it, some are not. Send your home's exact spot and flood alerts will be about your house, not the whole postcode. Only that one point is kept.`,
+  homeOffer: `📍 ${b("Want flood alerts about your house, not the whole postcode?")} The edge of a flood area runs near this postcode. Send your home's exact spot. Only that one point is kept.`,
   homeSet: "📍 Set my home's spot",
   homeSkip: "Skip",
   homeSkipped:
@@ -211,24 +219,42 @@ export const PREPARE = `• ${link("Get ready for a flood", "https://www.gov.uk/
 
 export const LONG_TERM_RISK = `• ${link("Check the long-term flood risk", "https://www.gov.uk/check-long-term-flood-risk")} for your street`;
 
-/** inside: the postcode's own point is in the area, not only the ground around it. */
+/** How many area names the card lists before "and N more". */
+const AREAS_SHOWN = 3;
+
+/** " for A; B; C and 6 more", nearest first. */
+function areaNames(areas: string[]): string {
+  if (areas.length === 0) return "";
+  const shown = areas.slice(0, AREAS_SHOWN).map(esc).join("; ");
+  const more = areas.length - AREAS_SHOWN;
+  return ` for ${shown}${more > 0 ? ` and ${more} more ${more === 1 ? "area" : "areas"}` : ""}`;
+}
+
+/** "just outside it" or "about 390 m from it", for a point outside the area. */
+function howFar(metres: number): string {
+  return metres <= 100
+    ? "just outside it"
+    : `about ${Math.round(metres / 10) * 10} m from it`;
+}
+
+/** metres: from the postcode's own point to the nearest area of that kind; 0 inside it. */
 function floodLine(
   flood: FloodStatus,
   areas: string[],
-  inside: boolean,
+  metres: number,
 ): string {
-  const named = areas.length > 0 ? ` for ${esc(areas.join("; "))}` : "";
+  const named = areaNames(areas);
   switch (flood) {
     case "in_warning_area":
-      return inside
+      return metres === 0
         ? `🌊 ${b("Homes here can flood.")} You'll get flood alerts${named}.`
-        : `🌊 ${b("Near a flood warning area.")} Your postcode's spot is just outside it, but homes nearby may be in it. You'll get flood alerts${named}.`;
+        : `🌊 ${b("Near a flood warning area.")} Your postcode's spot is ${howFar(metres)}. You'll get flood alerts${named}.`;
     case "in_alert_area":
-      return inside
+      return metres === 0
         ? `🌊 ${b("You're in a wide flood alert area.")} Nearby land and roads can flood. You'll get flood alerts${named}.`
-        : `🌊 ${b("Near a flood alert area.")} Your postcode's spot is just outside it. You'll get flood alerts${named}, in case water reaches nearby land and roads.`;
+        : `🌊 ${b("Near a flood alert area.")} Your postcode's spot is ${howFar(metres)}. You'll get flood alerts${named}, in case water reaches nearby land and roads.`;
     case "not_in_area":
-      return "🌊 Floods: your area is not in an Environment Agency flood warning area.";
+      return "🌊 Floods: no Environment Agency flood areas within 500 m of this postcode.";
     case "unavailable":
       return "🌊 Floods: flood alerts are not available here yet (England only for now).";
     case "unknown":
@@ -236,12 +262,12 @@ function floodLine(
   }
 }
 
-function floodShort(flood: FloodStatus): string {
+function floodShort(flood: FloodStatus, inside: boolean): string {
   switch (flood) {
     case "in_warning_area":
-      return "flood warning area";
+      return inside ? "in a flood warning area" : "near a flood warning area";
     case "in_alert_area":
-      return "flood alert area";
+      return inside ? "in a flood alert area" : "near a flood alert area";
     case "not_in_area":
       return "not in a flood area";
     case "unavailable":

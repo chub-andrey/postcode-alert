@@ -253,7 +253,9 @@ describe("setting the home's spot in the bot", () => {
 
   it("offers it once when an edge postcode is added, and Skip just says how to do it later", async () => {
     const card = await add("c1", "ED1 1GE");
-    expect(card.text).toContain("on the edge of a flood area");
+    expect(card.text).toContain(
+      "The edge of a flood area runs near this postcode",
+    );
     const [help, offer] = card.buttons!;
     expect(help).toEqual([{ text: "What help can I get?", data: "help" }]);
     expect(offer!.map((b) => b.text)).toEqual([
