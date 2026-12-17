@@ -50,3 +50,9 @@ saved about 16:35 UTC. 274 rows, one per incident and postcode, for 39 incidents
 work has now been completed"). `isaffected` marks the postcodes still off; INCD-849292-A has one
 of eight still off. Postcodes are one-item lists, some with a double space ("S11 8BY").
 Times have an offset (+00:00).
+
+## Northern Powergrid, 17 December 2026
+
+`npg-live-power-cuts-2026-12-17.json`: the same export, saved about 00:12 UTC. 190 rows. First
+export with status 4: 91 rows for 18 planned jobs not started yet ("Planned Work on System",
+"Work is scheduled to start", `isaffected` 1). PPCR81258: 14 postcodes around DL14 0EA, 09:00–13:30 UTC on 17 Dec.

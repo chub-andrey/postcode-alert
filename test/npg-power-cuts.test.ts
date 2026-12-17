@@ -79,6 +79,31 @@ describe("normaliseNpgPowerCuts", () => {
     });
   });
 
+  it("lists planned work that has not started yet (status 4, first seen 17 Dec)", () => {
+    const later = normaliseNpgPowerCuts(
+      parseNpgRows(
+        JSON.parse(
+          readFileSync(
+            new URL(
+              "./fixtures/power-cuts/npg-live-power-cuts-2026-12-17.json",
+              import.meta.url,
+            ),
+            "utf8",
+          ),
+        ),
+      ),
+    );
+    expect(later.find((e) => e.sourceId === "PPCR81258")).toMatchObject({
+      severity: "planned",
+      status: "active",
+      validFrom: new Date("2026-12-17T09:00:00Z"),
+      validTo: new Date("2026-12-17T13:30:00Z"),
+    });
+    expect(
+      later.find((e) => e.sourceId === "PPCR81258")!.postcodes,
+    ).toHaveLength(14);
+  });
+
   it("does not claim a number of homes or a time it does not have", () => {
     expect(byRef("INCD-849143-A")).toMatchObject({ homesOff: null, etr: null });
   });

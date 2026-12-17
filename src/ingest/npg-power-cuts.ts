@@ -6,7 +6,7 @@ import type { PowerCutSeverity } from "./nged-power-cuts.js";
 // Yorkshire. Open data on northernpowergrid.opendatasoft.com, no key.
 // One row per incident and postcode; `isaffected` says whether that postcode is still off,
 // so restoration in stages shows up postcode by postcode. Finished incidents stay listed
-// for a while with status 6. Times carry an offset.
+// for a while with status 6; planned work not started yet has status 4. Times carry an offset.
 // Fixtures with real responses are in test/fixtures/power-cuts.
 
 const EXPORT_URL =
@@ -46,6 +46,8 @@ const NATURES: Record<string, PowerCutSeverity> = {
 
 /** 5: in progress; 6: finished ("The scheduled work has now been completed", power restored). */
 const STATUSES: Record<number, "active" | "ended"> = {
+  // Planned work not started yet ("Work is scheduled to start"): listed ahead, like NGED's.
+  4: "active",
   5: "active",
   6: "ended",
 };
