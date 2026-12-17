@@ -9,6 +9,7 @@ import {
   PRIORITY_SERVICES,
   powerCompensation,
 } from "./advice.js";
+import { b, esc, i as italic, link } from "./html.js";
 import { radioLine } from "./radio.js";
 
 export type PowerItem =
@@ -42,9 +43,7 @@ export interface PowerRecipient {
   radio?: RadioTip | null;
 }
 
-const HELP = "Report or get updates: call 105 (free)";
-const FAULT_HELP =
-  "Report it or get updates: call 105 (free). Don't assume they already know.";
+const HELP = `Updates: call ${b("105")} (free).`;
 const TWELVE_HOURS = 12 * 3_600_000;
 
 /** One message for one postcode, covering every power cut change in this round. */
@@ -54,12 +53,14 @@ export function powerMessage(
   now: Date,
   operator: PowerOperator,
 ): string {
-  const map = `🗺 Live map: ${operator.mapUrl}`;
-  const source = `Source: ${operator.name}`;
-  const where = `${to.label} (${to.postcode})`;
-  const parts = items.map((item) => itemText(item, where, now));
+  const map = link("🗺 Live map", operator.mapUrl);
+  const source = italic(`Source: ${esc(operator.name)}`);
+  const parts = items.map((item) => itemText(item, to, now));
   const needsHelp = items.some((i) => i.kind !== "restored");
-  const radio = needsHelp ? radioLine(to.radio ?? null) : null;
+  // The radio tip once, with the first message about a cut, not on every update.
+  const radio = items.some((i) => i.kind === "new")
+    ? radioLine(to.radio ?? null)
+    : null;
   const newFault = items.some((i) => i.kind === "new" && !i.planned);
   const newPlanned = items.some((i) => i.kind === "new" && i.planned);
   // A fault that has lasted 12 hours: compensation, once per message.
@@ -72,52 +73,63 @@ export function powerMessage(
   return [
     ...parts,
     ...(newFault ? [POWER_CUT_ADVICE] : []),
-    ...(newPlanned ? [PLANNED_CUT_ADVICE, PRIORITY_SERVICES] : []),
+    ...(newPlanned ? [PRIORITY_SERVICES] : []),
     ...(long ? [powerCompensation()] : []),
-    ...(needsHelp ? [`${newFault ? FAULT_HELP : HELP}\n${map}`] : []),
+    ...(needsHelp ? [newFault ? map : `${HELP} ${map}`] : []),
     ...(radio ? [radio] : []),
     source,
   ].join("\n\n");
 }
 
-function itemText(item: PowerItem, where: string, now: Date): string {
+function itemText(item: PowerItem, to: PowerRecipient, now: Date): string {
+  const label = esc(to.label);
+  const postcode = esc(to.postcode);
   switch (item.kind) {
     case "new": {
       const homes =
-        item.homesOff !== null ? ` Homes off: ${item.homesOff}.` : "";
+        item.homesOff !== null
+          ? ` · ${item.homesOff} ${item.homesOff === 1 ? "home" : "homes"} off`
+          : "";
       if (item.planned) {
         const window =
           item.since && item.plannedEnd
-            ? `Planned work from ${when(item.since, now)} to ${when(item.plannedEnd, now)}.`
-            : "Planned work by the network operator.";
-        return [`🔧 Planned power cut — ${where}`, `${window}${homes}`].join(
-          "\n",
-        );
+            ? ` · ${when(item.since, now)} to ${when(item.plannedEnd, now)}`
+            : "";
+        return [
+          b(`🔧 Planned power cut: ${label}`),
+          `${postcode}${window}${homes}`,
+          PLANNED_CUT_ADVICE,
+        ].join("\n");
       }
-      const since = item.since
-        ? `Fault reported ${when(item.since, now)}.`
-        : "Fault reported.";
+      const since = item.since ? ` · reported ${when(item.since, now)}` : "";
       return [
-        `⚡ Power cut — ${where}`,
-        `${since}${homes}`,
-        `Expected back: ${item.etr ? when(item.etr, now) : "not known yet"}.`,
+        b(`⚡ Power cut: ${label}`),
+        `${postcode}${since}${homes}`,
+        `Back: ${b(item.etr ? when(item.etr, now) : "not known yet")}. Report it: call ${b("105")} (free).`,
       ].join("\n");
     }
     case "etr":
       return [
-        `🕒 Power cut update — ${where}`,
-        `Expected back: ${item.etr ? when(item.etr, now) : "not known yet"}` +
-          (item.was ? ` (was ${when(item.was, now)}).` : "."),
+        b(
+          item.etr
+            ? `🕒 Power back by ${when(item.etr, now)}: ${label}`
+            : `🕒 Power cut update: ${label}`,
+        ),
+        `${postcode} · new estimate` +
+          (item.was ? ` (was ${when(item.was, now)})` : ""),
+        ...(item.etr ? [] : ["Expected back: not known yet."]),
       ].join("\n");
     case "restored":
       if (item.notStarted) {
         return [
-          `🔧 Planned power cut no longer listed — ${where}`,
+          b(`🔧 Planned power cut no longer listed: ${label}`),
+          postcode,
           `The planned work${item.since ? ` from ${when(item.since, now)}` : ""} no longer lists your postcode. It may have been cancelled or moved: check with your network operator.`,
         ].join("\n");
       }
       return [
-        `✅ Power should be back — ${where}`,
+        b(`✅ Power should be back: ${label}`),
+        postcode,
         `${item.planned ? "The planned power cut" : "The power cut"} no longer lists your postcode. If you still have no power, call 105.`,
       ].join("\n");
   }

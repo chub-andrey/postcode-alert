@@ -160,11 +160,11 @@ async function alert() {
 }
 
 const homeButtonOf = (id: string) => [
-  { text: "Is this really about my house?", data: `home:${id}` },
+  { text: "Is this my house?", data: `home:${id}` },
 ];
 
 describe("flood alerts and the home's spot", () => {
-  it("adds 'Is this really about my house?' only for postcodes on the edge", async () => {
+  it("adds 'Is this my house?' only for postcodes on the edge", async () => {
     const deep = await subscribe(DEEP_INSIDE);
     const edge = await subscribe(EDGE_OUTSIDE);
 

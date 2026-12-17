@@ -112,17 +112,17 @@ describe("notifyAirQuality", () => {
       {
         to: chat,
         text: [
-          "💨 High air pollution forecast — Home (SO18 2NL)",
-          "Today, Wednesday 16 December: 4 out of 10 (Moderate)",
-          "Tomorrow, Thursday 17 December: 7 out of 10 (High)",
+          "<b>💨 High air pollution: Home</b>",
+          "SO18 2NL · today 4/10 (Moderate), tomorrow 7/10 (High)",
+          "Try to cut your exposure, especially if you have symptoms.",
           "",
-          "What to do:",
+          "<blockquote><b>What to do</b>",
           "• Try to cut your exposure to air pollution, especially if you have symptoms",
           "• Lung or heart condition, or older? Adapt physically demanding activities outdoors and follow your plan, e.g. an asthma action plan",
           "• New or worse symptoms, or not better after a week? Speak to your doctor or nurse",
-          "More: https://www.gov.uk/government/publications/health-effects-of-air-pollution/health-advice-for-the-daily-air-quality-index-daqi",
+          '<a href="https://www.gov.uk/government/publications/health-effects-of-air-pollution/health-advice-for-the-daily-air-quality-index-daqi">Defra advice</a></blockquote>',
           "",
-          "Source: Defra UK-AIR forecast for Southampton Airport",
+          "<i>Defra UK-AIR forecast for Southampton Airport</i>",
         ].join("\n"),
       },
     ]);
@@ -136,21 +136,20 @@ describe("notifyAirQuality", () => {
 
     await forecast(7, 10);
     expect((await notify()).sent[0]!.text).toMatch(
-      /^🔺 Air pollution forecast raised to Very High — Home/,
+      /^<b>🔺 Air pollution raised to Very High: Home<\/b>/,
     );
     await forecast(8, 8);
     expect((await notify()).sent[0]!.text).toMatch(
-      /^🔻 Air pollution forecast lowered to High — Home/,
+      /^<b>🔻 Air pollution lowered to High: Home<\/b>/,
     );
     await forecast(5, 3);
     expect((await notify()).sent[0]!.text).toBe(
       [
-        "✅ Air quality improving — Home (SO18 2NL)",
+        "<b>✅ Air quality improving: Home</b>",
+        "SO18 2NL · today 5/10 (Moderate), tomorrow 3/10 (Low)",
         "Air pollution is forecast back to Moderate.",
-        "Today, Wednesday 16 December: 5 out of 10 (Moderate)",
-        "Tomorrow, Thursday 17 December: 3 out of 10 (Low)",
         "",
-        "Source: Defra UK-AIR forecast for Southampton Airport",
+        "<i>Defra UK-AIR forecast for Southampton Airport</i>",
       ].join("\n"),
     );
     expect((await notify()).sent).toEqual([]);

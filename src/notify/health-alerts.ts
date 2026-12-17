@@ -121,7 +121,7 @@ export async function notifyHealthAlerts(
     const text = healthAlertMessage(
       item,
       {
-        postcodes: group.map((r) => `${r.label} — ${r.postcode}`),
+        postcodes: group.map((r) => ({ label: r.label, postcode: r.postcode })),
         today: ukDay.format(now),
       },
       now,

@@ -130,8 +130,8 @@ describe("statusMaps", () => {
     const maps = await statusMaps(db, subId, tiles, NOON);
 
     expect(maps.map((m) => m.caption)).toEqual([
-      "🗺 Flood Warning: Test river at Edge (shaded). 📍 Home — ED1 1GE.",
-      "🗺 Amber warning of wind (shaded). 📍 Home — ED1 1GE.",
+      "🗺 <b>Flood Warning: Test river at Edge</b> (shaded). 📍 Home · ED1 1GE.",
+      "🗺 <b>Amber warning of wind</b> (shaded). 📍 Home · ED1 1GE.",
     ]);
     expect((await sharp(maps[0]!.png).metadata()).format).toBe("png");
   });
@@ -150,7 +150,7 @@ describe("statusMaps", () => {
     await flood("flood_alert");
     const [map] = await statusMaps(db, subId, tiles, NOON);
     expect(map!.caption).toBe(
-      "🗺 Flood Alert: Test river at Edge (shaded). 📍 your home (Home).",
+      "🗺 <b>Flood Alert: Test river at Edge</b> (shaded). 📍 your home (Home).",
     );
   });
 
@@ -170,7 +170,7 @@ describe("/status with maps", () => {
 
     const status = await bot.status(chat);
     expect(status.images?.map((m) => m.caption)).toEqual([
-      "🗺 Severe Flood Warning: Test river at Edge (shaded). 📍 Home — ED1 1GE.",
+      "🗺 <b>Severe Flood Warning: Test river at Edge</b> (shaded). 📍 Home · ED1 1GE.",
     ]);
     const picked = await bot.callback(chat, `st:${subId}`);
     expect(picked.images).toHaveLength(1);

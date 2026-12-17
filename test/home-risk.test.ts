@@ -116,7 +116,7 @@ describe("homeRiskText", () => {
       [
         "📊 Long-term flood risk from rivers and the sea at your home: Low, 0.1% to 1% chance each year (Environment Agency).",
         "⛰ The ground at your home is about 7.0 m higher than at the edge of the flood area, 167 m away.",
-        "This comes from official maps and is a guide only: water can reach places they miss. If it is rising near you, follow the warnings.",
+        "<i>This comes from official maps and is a guide only: water can reach places they miss. If it is rising near you, follow the warnings.</i>",
       ].join("\n"),
     );
     expect(

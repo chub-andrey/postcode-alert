@@ -5,8 +5,9 @@ import { floodSeverityName } from "./flood.js";
 import { floodHistoryLine } from "./history.js";
 import { homeRiskText } from "./bot.js";
 import { when } from "./power.js";
+import { b, esc, i as italic, link, quote } from "./html.js";
 import { radioLine } from "./radio.js";
-import { WARNINGS_URL } from "./weather.js";
+import { shortTitle, WARNINGS_URL } from "./weather.js";
 
 const BAND_NAMES = {
   low: "Low",
@@ -17,77 +18,43 @@ const BAND_NAMES = {
 
 export function statusMessage(s: PostcodeStatus, now: Date): string {
   const f = s.freshness;
+  const checked = f.floodsCheckedAt ?? f.powerCheckedAt ?? f.weatherCheckedAt;
   const nged = s.power.dataAsOf
     ? ` (NGED file ${clockOnly(s.power.dataAsOf, now)})`
     : "";
-  return [
-    `📍 ${s.label} — ${s.postcode}, now`,
-    [
-      `🌊 Floods: ${floods(s.floods)}`,
-      ...(s.floods.history ? [floodHistoryLine(s.floods.history)!] : []),
-      ...(s.floods.home ? [homeRiskText(s.floods.home)] : []),
-      updated(f.floodsCheckedAt, "", f.nextCheckAt, now),
-    ],
-    [
-      `🌦 Weather: ${weather(s.weather, now)}`,
-      `🗺 Met Office warnings map: ${WARNINGS_URL}`,
-      ...healthLines(s.health, now),
-      updated(f.weatherCheckedAt, "", f.nextWeatherCheckAt, now),
-    ],
-    !s.power.feed && s.power.cuts.length === 0
-      ? [
-          "⚡ Power cuts: not covered in your area yet.",
-          ...operatorLine(s.power.operator),
-          "Power cut? Call 105 (free).",
-        ]
-      : [
-          `⚡ Power: ${power(s.power, now)}`,
-          ...operatorLine(s.power.operator),
-          updated(f.powerCheckedAt, nged, f.nextCheckAt, now),
-        ],
-    [
-      `💨 Air pollution: ${air(s.air)}`,
-      `🕒 Forecast issued ${whenOrNotYet(s.air.issuedAt, now)}` +
-        (f.nextForecastAt
-          ? ` · next about ${when(f.nextForecastAt, now)}`
-          : ""),
-    ],
+  const links = [
+    ...(s.floods.history ? [floodHistoryLine(s.floods.history)!] : []),
+    link("🗺 Met Office warnings map", WARNINGS_URL),
+    ...operatorLine(s.power.operator),
     ...(s.radio ? [radioLine(s.radio)!] : []),
-  ]
-    .map((section) => (Array.isArray(section) ? section.join("\n") : section))
-    .join("\n\n");
+  ];
+  return [
+    `${b(`📍 ${esc(s.label)} · ${esc(s.postcode)}`)}\n${italic(`Checked ${clockOnly(checked, now)}`)}`,
+    [
+      floods(s.floods),
+      ...(s.floods.home ? [homeRiskText(s.floods.home)] : []),
+      weather(s.weather, now),
+      ...healthLines(s.health, now),
+      !s.power.feed && s.power.cuts.length === 0
+        ? `⚪ Power cuts: not covered in your area yet. Power cut? Call ${b("105")} (free).`
+        : power(s.power, now) + nged,
+      air(s.air),
+    ].join("\n"),
+    quote(links),
+  ].join("\n\n");
 }
 
 /** The network operator here and its power cut page, if we know it. */
 function operatorLine(o: PostcodeStatus["power"]["operator"]): string[] {
-  return o ? [`🗺 Your network operator: ${o.name}, ${o.mapUrl}`] : [];
+  return o ? [`⚡ Network operator: ${link(esc(o.name), o.mapUrl)}`] : [];
 }
 
-/** "🕒 Updated 13:57 (NGED file 13:31) · next about 14:02" under a section. */
-function updated(
-  at: Date | null,
-  extra: string,
-  next: Date | null,
-  now: Date,
-): string {
-  const nextText = next ? ` · next about ${clockOnly(next, now)}` : "";
-  return `🕒 Updated ${clockOnly(at, now)}${extra}${nextText}`;
-}
-
-function whenOrNotYet(d: Date | null, now: Date): string {
-  return d ? when(d, now) : "not yet";
-}
-
-const HEALTH_ICONS = { cold: "🥶", heat: "🥵" } as const;
 const HEALTH_NAMES = {
   cold: "Cold-health alert",
   heat: "Heat-health alert",
 } as const;
-const LEVEL_NAMES = {
-  yellow: "🟡 Yellow",
-  amber: "🟠 Amber",
-  red: "🔴 Red",
-} as const;
+const LEVEL_NAMES = { yellow: "Yellow", amber: "Amber", red: "Red" } as const;
+const LEVEL_ICONS = { yellow: "🟡", amber: "🟠", red: "🔴" } as const;
 
 /** UKHSA cold and heat alerts: in their season, or out of it when one is in force. */
 function healthLines(h: PostcodeStatus["health"], now: Date): string[] {
@@ -96,11 +63,11 @@ function healthLines(h: PostcodeStatus["health"], now: Date): string[] {
     const alerts = h.alerts.filter((a) => a.alert === kind);
     const feed = h[kind];
     if (alerts.length === 0 && !feed.inSeason) return [];
-    const head = `${HEALTH_ICONS[kind]} ${HEALTH_NAMES[kind]} (UKHSA): `;
     if (alerts.length === 0)
       return [
-        head +
-          (feed.feedOk ? "none." : "no data right now (UKHSA not responding)."),
+        feed.feedOk
+          ? `🟢 ${HEALTH_NAMES[kind]}: none`
+          : `⚪ ${HEALTH_NAMES[kind]}: no data right now (UKHSA not responding)`,
       ];
     const a = alerts[0]!;
     const from =
@@ -108,10 +75,16 @@ function healthLines(h: PostcodeStatus["health"], now: Date): string[] {
         ? `from ${when(a.validFrom, now)} `
         : "";
     return [
-      `${head}${LEVEL_NAMES[a.level]}, ${from}until ${when(a.validTo, now)}.`,
+      `${LEVEL_ICONS[a.level]} ${b(`${HEALTH_NAMES[kind]}: ${LEVEL_NAMES[a.level]}`)}, ${from}until ${when(a.validTo, now)}`,
     ];
   });
 }
+
+const WEATHER_ICONS: Record<string, string> = {
+  yellow: "🟡",
+  amber: "🟠",
+  red: "🔴",
+};
 
 function weather(w: PostcodeStatus["weather"], now: Date): string {
   if (w.warnings.length > 0) {
@@ -121,35 +94,46 @@ function weather(w: PostcodeStatus["weather"], now: Date): string {
           x.validFrom.getTime() > now.getTime()
             ? `from ${when(x.validFrom, now)} `
             : "";
-        return `${x.title}, ${from}until ${when(x.validTo, now)}.`;
+        const level = x.title.split(" ")[0]!.toLowerCase();
+        return `${WEATHER_ICONS[level] ?? "🟡"} ${b(`Weather: ${shortTitle(x.title)}`)}, ${from}until ${when(x.validTo, now)}`;
       })
-      .join(" ")
-      .concat(w.feedOk ? "" : " Met Office not responding right now.");
+      .join("\n")
+      .concat(w.feedOk ? "" : " (Met Office not responding right now)");
   }
-  if (!w.feedOk) return "no data right now (Met Office not responding).";
-  return "no Met Office warnings.";
+  if (!w.feedOk)
+    return "⚪ Weather: no data right now (Met Office not responding)";
+  return "🟢 Weather: no Met Office warnings";
 }
+
+const FLOOD_ICONS = {
+  flood_alert: "⚠️",
+  flood_warning: "🚨",
+  severe_flood_warning: "🆘",
+} as const;
 
 function floods(f: PostcodeStatus["floods"]): string {
   if (f.status === "unavailable")
-    return "not available here yet (England only for now).";
+    return "⚪ Floods: not available here yet (England only for now)";
   if (!f.feedOk)
-    return "no data right now (Environment Agency not responding).";
+    return "⚪ Floods: no data right now (Environment Agency not responding)";
   if (f.active.length > 0) {
     return f.active
-      .map((a) => `${floodSeverityName(a.severity)} in force — ${a.areaName}.`)
-      .join(" ");
+      .map(
+        (a) =>
+          `${FLOOD_ICONS[a.severity]} ${b(`Floods: ${floodSeverityName(a.severity)} in force`)}\n${esc(a.areaName)}`,
+      )
+      .join("\n");
   }
   if (f.status === "unknown")
-    return "no warnings in force; flood risk here not checked yet.";
-  return "no warnings in force.";
+    return "🟢 Floods: no warnings in force; flood risk here not checked yet";
+  return "🟢 Floods: no warnings in force";
 }
 
 function power(p: PostcodeStatus["power"], now: Date): string {
   if (p.cuts.length === 0) {
     return p.feed?.ok
-      ? "no power cuts reported."
-      : `no data right now (${p.feed?.name ?? "the network operator"} not responding).`;
+      ? "🟢 Power: no cuts reported"
+      : `⚪ Power: no data right now (${esc(p.feed?.name ?? "the network operator")} not responding)`;
   }
   return p.cuts
     .map((c) => {
@@ -162,26 +146,28 @@ function power(p: PostcodeStatus["power"], now: Date): string {
             ? ` from ${when(c.since, now)}`
             : "";
         const end = c.plannedEnd ? ` until ${when(c.plannedEnd, now)}` : "";
-        return `planned power cut${start}${end}${homes}.`;
+        return `🔧 ${b("Power: planned cut")}${start}${end}${homes}`;
       }
       const since = c.since ? ` since ${when(c.since, now)}` : "";
       const back = c.etr
         ? `${when(c.etr, now)}${c.etr.getTime() < now.getTime() ? " (overdue)" : ""}`
         : "not known yet";
-      return `power cut${since}${homes}. Expected back: ${back}.`;
+      return `⚡ ${b("Power: power cut")}${since}${homes}. Expected back: ${back}`;
     })
-    .join(" ");
+    .join("\n");
 }
 
 function air(a: PostcodeStatus["air"]): string {
-  if (!a.feedOk) return "no forecast right now (Defra not responding).";
-  return a.days
+  if (!a.feedOk) return "⚪ Air: no forecast right now (Defra not responding)";
+  if (a.days.length === 0) return "⚪ Air: no forecast yet";
+  const high = a.days.some((d) => d.band === "high" || d.band === "very_high");
+  const days = a.days
     .map(
       (d, i) =>
-        `${BAND_NAMES[d.band]} ${i === 0 ? "today" : "tomorrow"} (${d.index} out of 10)`,
+        `${BAND_NAMES[d.band]} ${i === 0 ? "today" : "tomorrow"} (${d.index}/10)`,
     )
-    .join(", ")
-    .concat(".");
+    .join(", ");
+  return high ? `🟠 ${b(`Air: ${days}`)}` : `🟢 Air: ${days}`;
 }
 
 /** Just "15:13" for today, otherwise the full "15:13 yesterday" form. */
@@ -197,7 +183,7 @@ export function statusMapCaption(
   place: { label: string; postcode: string; home: boolean },
 ): string {
   const pin = place.home
-    ? `your home (${place.label})`
-    : `${place.label} — ${place.postcode}`;
-  return `🗺 ${what} (shaded). 📍 ${pin}.`;
+    ? `your home (${esc(place.label)})`
+    : `${esc(place.label)} · ${esc(place.postcode)}`;
+  return `🗺 ${b(esc(what))} (shaded). 📍 ${pin}.`;
 }

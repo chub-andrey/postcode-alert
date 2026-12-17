@@ -1,4 +1,5 @@
 import type { FloodHistory, LevelHistory } from "../history/flood-history.js";
+import { i } from "./html.js";
 
 // "Has it really flooded here?": past warnings for the postcode's flood area.
 
@@ -41,5 +42,5 @@ export function floodHistoryLine(history: FloodHistory | null): string | null {
     history.severe.count > 0
       ? ` Also ${issued("Severe Flood Warning", "", history.severe)}.`
       : "";
-  return `🕘 Past floods: ${main}.${severe} (Environment Agency records)`;
+  return `🕘 Past floods: ${main}.${severe} ${i("(Environment Agency records)")}`;
 }

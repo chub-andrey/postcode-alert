@@ -98,20 +98,19 @@ describe("notifyPowerCuts", () => {
       {
         to: home,
         text: [
-          "⚡ Power cut — Home (B37 7JL)",
-          "Fault reported 09:10 yesterday. Homes off: 1.",
-          "Expected back: not known yet.",
+          "<b>⚡ Power cut: Home</b>",
+          "B37 7JL · reported 09:10 yesterday · 1 home off",
+          "Back: <b>not known yet</b>. Report it: call <b>105</b> (free).",
           "",
-          "What to do:",
+          "<blockquote><b>What to do</b>",
           "• Check if your neighbours have power. If they do, check your fuse box or trip switch",
           "• Switch off ovens, irons, heaters and fryers in case power comes back while you're out",
           "• Keep the fridge and freezer closed",
-          "Smell gas? Call 0800 111 999.",
+          "Smell gas? Call 0800 111 999.</blockquote>",
           "",
-          "Report it or get updates: call 105 (free). Don't assume they already know.",
-          "🗺 Live map: https://powercuts.nationalgrid.co.uk/",
+          '<a href="https://powercuts.nationalgrid.co.uk/">🗺 Live map</a>',
           "",
-          "Source: National Grid Electricity Distribution",
+          "<i>Source: National Grid Electricity Distribution</i>",
         ].join("\n"),
       },
     ]);
@@ -125,13 +124,13 @@ describe("notifyPowerCuts", () => {
 
     await feed({ ...FAULT, etr: "2026-12-16T16:00:00" });
     expect((await notify()).sent[0]!.text).toMatch(
-      /^🕒 Power cut update — Home \(B37 7JL\)\nExpected back: 16:00 today\.\n/,
+      /^<b>🕒 Power back by 16:00 today: Home<\/b>\nB37 7JL · new estimate\n/,
     );
     await feed({ ...FAULT, etr: "2026-12-16T16:45:00" });
     expect((await notify()).sent).toEqual([]);
     await feed({ ...FAULT, etr: "2026-12-16T18:30:00" });
     expect((await notify()).sent[0]!.text).toMatch(
-      /\nExpected back: 18:30 today \(was 16:00 today\)\./,
+      /^<b>🕒 Power back by 18:30 today: Home<\/b>\nB37 7JL · new estimate \(was 16:00 today\)\n/,
     );
   });
 
@@ -148,14 +147,14 @@ describe("notifyPowerCuts", () => {
       {
         to: told,
         text: [
-          "✅ Power should be back — Home (B37 7JL)",
+          "<b>✅ Power should be back: Home</b>",
+          "B37 7JL",
           "The power cut no longer lists your postcode. If you still have no power, call 105.",
           "",
           // Reported 09:10 yesterday: over 12 hours.
-          "💷 Off for 12 hours or more? Your network operator may owe you £100 (homes), plus £45 for each further 12 hours. Different amounts apply in big storms. Payment should come without a claim; if it hasn't come within a few months, contact your network operator.",
-          "Details: https://www.ofgem.gov.uk/information-consumers/check-if-you-can-get-payment-power-cut",
+          '💷 <b>Off for 12 hours or more?</b> Your network operator may owe you <b>£100</b> (homes), plus £45 for each further 12 hours. Different amounts apply in big storms. Payment should come without a claim; if it hasn\'t come within a few months, contact your network operator. <a href="https://www.ofgem.gov.uk/information-consumers/check-if-you-can-get-payment-power-cut">Details</a>',
           "",
-          "Source: National Grid Electricity Distribution",
+          "<i>Source: National Grid Electricity Distribution</i>",
         ].join("\n"),
       },
     ]);
@@ -176,7 +175,7 @@ describe("notifyPowerCuts", () => {
 
     expect(cut.sent[0]!.to).toBe(home);
     expect(cut.sent[0]!.text).toMatch(
-      /\n\n📻 If the internet or power goes down: BBC Radio WM, 95\.6 FM\n\nSource: /,
+      /\n\n📻 No internet or power: <b>BBC Radio WM 95\.6 FM<\/b>\n\n<i>Source: /,
     );
     expect(back.sent[0]!.text).not.toMatch(/📻/);
   });
@@ -195,7 +194,7 @@ describe("notifyPowerCuts", () => {
       {
         to: restored,
         text: expect.stringMatching(
-          /^✅ Power should be back — Home \(B37 7JL\)\nThe power cut no longer lists your postcode\./,
+          /^<b>✅ Power should be back: Home<\/b>\nB37 7JL\nThe power cut no longer lists your postcode\./,
         ),
       },
     ]);
@@ -205,7 +204,7 @@ describe("notifyPowerCuts", () => {
     // Listed again later: a new alert.
     await feed({ ...FAULT, postcode: "B37 7JL, B37 7JQ" });
     expect((await notify()).sent).toEqual([
-      { to: restored, text: expect.stringMatching(/^⚡ Power cut — Home/) },
+      { to: restored, text: expect.stringMatching(/^<b>⚡ Power cut: Home/) },
     ]);
   });
 
@@ -232,20 +231,19 @@ describe("notifyPowerCuts", () => {
 
     expect((await notify()).sent[0]!.text).toBe(
       [
-        "⚡ Power cut — Home (SE20 7QS)",
-        "Fault reported 10:04 today. Homes off: 26.",
-        "Expected back: 16:30 today.",
+        "<b>⚡ Power cut: Home</b>",
+        "SE20 7QS · reported 10:04 today · 26 homes off",
+        "Back: <b>16:30 today</b>. Report it: call <b>105</b> (free).",
         "",
-        "What to do:",
+        "<blockquote><b>What to do</b>",
         "• Check if your neighbours have power. If they do, check your fuse box or trip switch",
         "• Switch off ovens, irons, heaters and fryers in case power comes back while you're out",
         "• Keep the fridge and freezer closed",
-        "Smell gas? Call 0800 111 999.",
+        "Smell gas? Call 0800 111 999.</blockquote>",
         "",
-        "Report it or get updates: call 105 (free). Don't assume they already know.",
-        "🗺 Live map: https://www.ukpowernetworks.co.uk/power-cut",
+        '<a href="https://www.ukpowernetworks.co.uk/power-cut">🗺 Live map</a>',
         "",
-        "Source: UK Power Networks",
+        "<i>Source: UK Power Networks</i>",
       ].join("\n"),
     );
   });
@@ -265,7 +263,7 @@ describe("notifyPowerCuts", () => {
     await feed({ ...PLANNED, planned_outage_end_date: "2026-12-16T16:30:00" });
 
     expect((await notify()).sent[0]!.text).toMatch(
-      /^🔧 Planned power cut — Home \(SY8 4EJ\)\nPlanned work from 09:00 today to 16:30 today\. Homes off: 57\.\n/,
+      /^<b>🔧 Planned power cut: Home<\/b>\nSY8 4EJ · 09:00 today to 16:30 today · 57 homes off\n/,
     );
   });
 
@@ -278,7 +276,7 @@ describe("notifyPowerCuts", () => {
 
     const [message] = (await notify(new Date("2026-12-16T07:30:00Z"))).sent;
     expect(message!.text).toMatch(
-      /^🔧 Planned power cut no longer listed — Home \(SY8 4EJ\)\nThe planned work from 09:00 today no longer lists your postcode\. It may have been cancelled or moved: check with your network operator\./,
+      /^<b>🔧 Planned power cut no longer listed: Home<\/b>\nSY8 4EJ\nThe planned work from 09:00 today no longer lists your postcode\. It may have been cancelled or moved: check with your network operator\./,
     );
     expect(message!.text).not.toContain("Power should be back");
   });
@@ -290,7 +288,7 @@ describe("notifyPowerCuts", () => {
     for (let i = 0; i < 3; i++) await feed();
 
     expect((await notify(NOW)).sent[0]!.text).toMatch(
-      /^✅ Power should be back — Home \(SY8 4EJ\)\nThe planned power cut no longer lists/,
+      /^<b>✅ Power should be back: Home<\/b>\nSY8 4EJ\nThe planned power cut no longer lists/,
     );
   });
 

@@ -311,11 +311,11 @@ describe("with the database", () => {
 
     expect(sent[0]).toContain(
       [
-        "River levels are rising.",
+        "<blockquote>River levels are rising.</blockquote>",
         "",
         "📏 River Severn at Diglis: 0.80 m and rising (usually 0.55–2.80 m), reading at 22:51.",
         "",
-        "Who to call: Floodline 0345 988 1188",
+        "📞 Floodline <b>0345 988 1188</b>",
       ].join("\n"),
     );
   });

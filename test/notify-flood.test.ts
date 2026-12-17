@@ -163,25 +163,25 @@ describe("notifyFloods", () => {
     expect(sent.map((m) => m.to)).toEqual([home]);
     expect(sent[0]!.text).toBe(
       [
-        "🚨 Flood Warning — Home (SW1A 1AA)",
-        "Tidal Thames at Westminster",
+        "<b>🚨 Flood Warning: Home</b>",
+        "SW1A 1AA · Tidal Thames at Westminster",
+        "Flooding is expected. Immediate action required.",
         "",
-        "Tide levels are expected to be high.",
+        "<blockquote>Tide levels are expected to be high.",
         "Flooding of property is expected.",
-        "Avoid the riverside.",
+        "Avoid the riverside.</blockquote>",
         "",
-        "Who to call: Floodline 0345 988 1188",
-        "🗺 Full warning and map: https://check-for-flooding.service.gov.uk/target-area/063FWT23WestminC",
+        '📞 Floodline <b>0345 988 1188</b> · <a href="https://check-for-flooding.service.gov.uk/target-area/063FWT23WestminC">🗺 Full warning and map</a>',
         "",
-        "What to do now:",
+        "<blockquote><b>What to do now</b>",
         "• Move your family, pets and important items upstairs or to higher ground",
         "• Turn off gas, electricity and water if it's safe. Don't touch an electrical switch if you're standing in water",
         "• Use flood protection (barriers, air brick covers) if you have it",
         "• Don't drive through flood water",
         "• Follow advice from your council and the emergency services: you may be asked to leave",
-        "More: https://www.gov.uk/help-during-flood",
+        '<a href="https://www.gov.uk/help-during-flood">More on GOV.UK</a></blockquote>',
         "",
-        "Source: Environment Agency",
+        "<i>Source: Environment Agency</i>",
       ].join("\n"),
     );
   });
@@ -202,20 +202,23 @@ describe("notifyFloods", () => {
     const removed = await notify();
 
     expect(alert.sent[0]!.text).toContain(
-      "What to do now:\n• Be ready to follow your flood plan",
+      "<b>What to do now</b>\n• Be ready to follow your flood plan",
     );
     expect(raised.sent[0]!.text).toContain(
       "• Move your family, pets and important items upstairs",
     );
-    expect(lowered.sent[0]!.text).not.toContain("What to do now:");
+    expect(lowered.sent[0]!.text).not.toContain("What to do now");
     expect(lowered.sent[0]!.text).toContain(
-      "ℹ️ What to do in a flood: https://www.gov.uk/help-during-flood",
+      'ℹ️ <a href="https://www.gov.uk/help-during-flood">What to do in a flood</a>',
     );
     expect(severe.sent[0]!.text).toContain(
-      "🆘 Danger to life.\n• Call 999 if you or someone else is in immediate danger",
+      "<b>Severe flooding. Danger to life.</b> Call 999 if anyone is in immediate danger.",
+    );
+    expect(severe.sent[0]!.text).toContain(
+      "<b>What to do now</b>\n• Call 999 if you or someone else is in immediate danger",
     );
     expect(removed.sent[0]!.text).toContain(
-      "Before you go back:\n• Check with the emergency services that it's safe to return",
+      "<b>Before you go back</b>\n• Check with the emergency services that it's safe to return",
     );
     expect(removed.sent[0]!.text).not.toContain("ℹ️ What to do in a flood");
   });
@@ -276,7 +279,7 @@ describe("notifyFloods", () => {
       await run();
       expect(box.log).toEqual([
         expect.stringMatching(/^text: /),
-        "image: 🗺 Flood Warning area: Tidal Thames at Westminster (shaded). 📍 Home — SW1A 1AA.",
+        "image: 🗺 <b>Flood Warning area:</b> Tidal Thames at Westminster (shaded). 📍 Home · SW1A 1AA.",
       ]);
 
       box.log.length = 0;
@@ -301,7 +304,7 @@ describe("notifyFloods", () => {
         tiles,
       });
       expect(box.log[1]).toBe(
-        "image: 🗺 Flood Warning area: Tidal Thames at Westminster (shaded). 📍 your home (Home).",
+        "image: 🗺 <b>Flood Warning area:</b> Tidal Thames at Westminster (shaded). 📍 your home (Home).",
       );
     });
 
@@ -345,7 +348,7 @@ describe("notifyFloods", () => {
         [{ text: "What help can I get?", data: "help" }],
         [
           {
-            text: "Is this really about my house?",
+            text: "Is this my house?",
             data: expect.stringMatching(/^home:\d+$/),
           },
         ],
@@ -365,7 +368,7 @@ describe("notifyFloods", () => {
 
     expect(warned.sent[0]!.text).not.toMatch(/📻/);
     expect(severe.sent[0]!.text).toMatch(
-      /\n\n📻 If the internet or power goes down: BBC Radio London, 94\.9 FM\n\nSource: Environment Agency$/,
+      /\n\n📻 No internet or power: <b>BBC Radio London 94\.9 FM<\/b>\n\n<i>Source: Environment Agency<\/i>$/,
     );
   });
 
@@ -388,12 +391,12 @@ describe("notifyFloods", () => {
 
     await syncEvents(db, "ea_flood", [warning(WARNING_AREA, "flood_warning")]);
     expect((await notify()).sent[0]!.text).toMatch(
-      /^🔺 Flood Alert raised to Flood Warning — Home/,
+      /^<b>🔺 Raised to Flood Warning: Home<\/b>/,
     );
 
     await syncEvents(db, "ea_flood", [warning(WARNING_AREA, "flood_alert")]);
     expect((await notify()).sent[0]!.text).toMatch(
-      /^🔻 Flood Warning lowered to Flood Alert — Home/,
+      /^<b>🔻 Lowered to Flood Alert: Home<\/b>/,
     );
   });
 
@@ -411,7 +414,7 @@ describe("notifyFloods", () => {
     expect(sent.map((m) => m.to)).not.toContain(late);
     expect(sent.map((m) => m.to)).toContain(told);
     expect(sent[0]!.text).toMatch(
-      /^✅ Flood Warning removed — Home \(SW1A 1AA\)\nTidal Thames at Westminster: no longer in force\./,
+      /^<b>✅ Flood Warning removed: Home<\/b>\nSW1A 1AA · Tidal Thames at Westminster\nNo longer in force\. Check it's safe before going back\./,
     );
   });
 
@@ -434,10 +437,10 @@ describe("notifyFloods", () => {
 
     expect(sent).toHaveLength(1);
     expect(sent[0]!.text).toMatch(
-      /^Floods — Home \(SW1A 1AA\)\n\n🚨 Flood Warning\n/,
+      /^<b>🌊 Floods: Home<\/b>\nSW1A 1AA\n\n<b>🚨 Flood Warning<\/b>\n/,
     );
     expect(sent[0]!.text).toContain(
-      "\n\n⚠️ Flood Alert\nTidal Thames (north bank)",
+      "\n\n<b>⚠️ Flood Alert</b>\nTidal Thames (north bank)",
     );
     expect(sent[0]!.text.match(/Source: Environment Agency/g)).toHaveLength(1);
   });
@@ -461,7 +464,7 @@ describe("notifyFloods", () => {
 
     const { sent } = await notify(inbox(), new Date("2026-12-15T23:30:00Z"));
 
-    expect(sent[0]!.text).toMatch(/^🆘 Severe Flood Warning — Home/);
+    expect(sent[0]!.text).toMatch(/^<b>🆘 Severe Flood Warning: Home<\/b>/);
   });
 
   it("retries a message whose send failed", async () => {

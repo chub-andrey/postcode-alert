@@ -266,8 +266,8 @@ describe("notifyHealthAlerts", () => {
     expect(box.sent.map((m) => m.to)).not.toContain(leeds);
     const text = box.sent[0]!.text;
     expect(text.split("\n").slice(0, 2)).toEqual([
-      "🟠 Amber Cold-Health Alert for London: Home — SW1A 1AA, Work — EC1A 1BB",
-      "From 09:00 tomorrow until 09:00 Sat 9 Jan",
+      "<b>🟠 Amber cold-health alert: Home, Work</b>",
+      "London · SW1A 1AA, EC1A 1BB · from 09:00 tomorrow to 09:00 Sat 9 Jan",
     ]);
     expect(text).toContain("Significant impacts are likely.\n• Rise in deaths");
     expect(text).toContain(
@@ -275,9 +275,11 @@ describe("notifyHealthAlerts", () => {
     );
     expect(text).toContain("Cold Weather Payment");
     expect(text).toContain(
-      "Details: https://ukhsa-dashboard.data.gov.uk/weather-health-alerts/cold/london",
+      '<a href="https://ukhsa-dashboard.data.gov.uk/weather-health-alerts/cold/london">Details on UKHSA</a>',
     );
-    expect(text).toContain("Source: UK Health Security Agency.");
+    expect(text).toContain(
+      "<i>UK Health Security Agency · Open Government Licence v3.0</i>",
+    );
 
     const again = await round({ status: "Amber" });
     expect(again.box.sent).toEqual([]);
@@ -288,18 +290,18 @@ describe("notifyHealthAlerts", () => {
     expect((await round({ status: "Yellow" })).box.sent).toEqual([]);
     const raised = await round({ status: "Amber" });
     expect(raised.box.sent[0]!.text).toMatch(
-      /^🟠 Amber Cold-Health Alert for London/,
+      /^<b>🟠 Amber cold-health alert: Home<\/b>\nLondon · /,
     );
     const red = await round({ status: "Red" });
     expect(red.box.sent[0]!.text).toMatch(
-      /^🔺 Cold-Health Alert raised from Amber to Red for London: Home — SW1A 1AA/,
+      /^<b>🔺 Raised from Amber to Red: cold-health alert, Home<\/b>\nLondon · SW1A 1AA/,
     );
     expect(red.box.sent[0]!.text).toContain(
       "🔴 Red: a significant risk to life",
     );
     const lowered = await round({ status: "Yellow" });
     expect(lowered.box.sent[0]!.text).toMatch(
-      /^🔻 Cold-Health Alert lowered from Red to Yellow/,
+      /^<b>🔻 Lowered from Red to Yellow: cold-health alert, Home<\/b>/,
     );
     expect(lowered.box.sent[0]!.text).not.toContain("What to do");
   });
@@ -316,12 +318,12 @@ describe("notifyHealthAlerts", () => {
       now,
     );
     expect(longer.box.sent[0]!.text.split("\n")[0]).toBe(
-      "🟠 Amber Cold-Health Alert for London: Home — SW1A 1AA: new dates",
+      "<b>🟠 New dates: Amber cold-health alert, Home</b>",
     );
     expect(longer.box.sent[0]!.text).not.toContain("What to do");
     const over = await round(null, now);
     expect(over.box.sent[0]!.text).toMatch(
-      /^✅ The Cold-Health Alert has ended for London: Home — SW1A 1AA/,
+      /^<b>✅ The Cold-Health Alert has ended: Home<\/b>\nLondon · SW1A 1AA/,
     );
   });
 
@@ -403,10 +405,10 @@ describe("/status", () => {
     );
     const lines = await statusOf(me, JAN_4);
     expect(lines).toContain(
-      "🥶 Cold-health alert (UKHSA): 🟡 Yellow, from 09:00 tomorrow until 09:00 Sat 9 Jan.",
+      "🟡 <b>Cold-health alert: Yellow</b>, from 09:00 tomorrow until 09:00 Sat 9 Jan",
     );
     // Heat is out of season and quiet: no line.
-    expect(lines.some((l) => l.startsWith("🥵"))).toBe(false);
+    expect(lines.some((l) => l.includes("Heat-health"))).toBe(false);
   });
 
   it("says none in season, says when UKHSA is not responding, and leaves out Wales", async () => {
@@ -415,19 +417,17 @@ describe("/status", () => {
       { postcode: "CF10 1AA", country: "Wales", region: null },
     ]);
     expect(await statusOf(me, JAN_4)).toContain(
-      "🥶 Cold-health alert (UKHSA): no data right now (UKHSA not responding).",
+      "⚪ Cold-health alert: no data right now (UKHSA not responding)",
     );
     // Feed health is stamped with the real clock: move it to just before "now".
     await round(null);
     await db.query("UPDATE feed_health SET last_success_at = $1", [
       new Date(JAN_4.getTime() - 60_000),
     ]);
-    expect(await statusOf(me, JAN_4)).toContain(
-      "🥶 Cold-health alert (UKHSA): none.",
-    );
-    expect((await statusOf(wales, JAN_4)).some((l) => l.startsWith("🥶"))).toBe(
-      false,
-    );
+    expect(await statusOf(me, JAN_4)).toContain("🟢 Cold-health alert: none");
+    expect(
+      (await statusOf(wales, JAN_4)).some((l) => l.includes("Cold-health")),
+    ).toBe(false);
   });
 
   it("knows the seasons", () => {

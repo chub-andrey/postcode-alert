@@ -5,6 +5,7 @@
 import type { RiverLevel } from "../ingest/ea-river-levels.js";
 import type { RadioTip } from "../radio/radio.js";
 import { AFTER_FLOOD, FLOOD_ADVICE } from "./advice.js";
+import { b, esc, i as italic, link, quote } from "./html.js";
 import { radioLine } from "./radio.js";
 
 export type FloodSeverity =
@@ -28,10 +29,17 @@ const ICONS: Record<FloodSeverity, string> = {
   flood_alert: "⚠️",
 };
 
-const FLOODLINE = "Floodline 0345 988 1188";
+/** What each level means, in the Environment Agency's own words. */
+const MEANING: Record<FloodSeverity, string> = {
+  flood_alert: "Flooding is possible. Be prepared.",
+  flood_warning: "Flooding is expected. Immediate action required.",
+  severe_flood_warning: `${b("Severe flooding. Danger to life.")} Call 999 if anyone is in immediate danger.`,
+};
+
+const FLOODLINE = `📞 Floodline ${b("0345 988 1188")}`;
 const HELP_URL = "https://www.gov.uk/help-during-flood";
 const AREA_URL = "https://check-for-flooding.service.gov.uk/target-area/";
-const SOURCE = "Source: Environment Agency";
+const SOURCE = italic("Source: Environment Agency");
 
 export function floodSeverityName(severity: FloodSeverity): string {
   return NAMES[severity];
@@ -73,7 +81,7 @@ export function riverLevelLine(level: RiverLevel): string {
         ? `, below its usual ${range}`
         : ` (usually ${range})`;
   const trend = level.trend === "steady" ? "steady" : `and ${level.trend}`;
-  return `📏 ${gauge.river} at ${gauge.label}: ${m(level.metres)} m ${trend}${usual}, reading at ${ukClock.format(level.at)}.`;
+  return `📏 ${esc(gauge.river)} at ${esc(gauge.label)}: ${m(level.metres)} m ${trend}${usual}, reading at ${ukClock.format(level.at)}.`;
 }
 
 export interface Recipient {
@@ -84,14 +92,14 @@ export interface Recipient {
 
 /** One message for one postcode, covering every flood change in this round. */
 export function floodMessage(to: Recipient, items: FloodItem[]): string {
-  const where = `${to.label} (${to.postcode})`;
-  const parts = items.map((item) =>
-    itemText(item, items.length > 1 ? null : where),
-  );
-  const text =
-    items.length > 1
-      ? [`Floods — ${where}`, ...parts].join("\n\n")
-      : parts.join("\n\n");
+  const one = items.length === 1;
+  const parts = items.map((item) => itemText(item, one ? to : null));
+  const text = one
+    ? parts.join("\n\n")
+    : [
+        `${b(`🌊 Floods: ${esc(to.label)}`)}\n${esc(to.postcode)}`,
+        ...parts,
+      ].join("\n\n");
   // A Severe Flood Warning means danger to life: power and the internet may go too.
   const severe = items.some(
     (i) => !i.ended && i.severity === "severe_flood_warning",
@@ -123,9 +131,9 @@ export function freshestItem(items: FloodItem[]): FloodItem | undefined {
 /** After a new or raised flood alert: roads near the person that run through the area. */
 export function floodRoadsMessage(item: FloodItem, roads: string[]): string {
   return [
-    `🚗 Roads near you that run through the ${NAMES[item.severity]} area: ${roads.join(", ")}.`,
+    `🚗 ${b(`Roads near you that run through the ${NAMES[item.severity]} area:`)} ${esc(roads.join(", "))}.`,
     "Low parts of them may flood or be closed, and could cut you off: check before you travel, and never drive through flood water.",
-    "Roads © OpenStreetMap contributors.",
+    italic("Roads © OpenStreetMap contributors."),
   ].join("\n");
 }
 
@@ -135,9 +143,9 @@ export function floodMapCaption(
   place: { label: string; postcode: string; home: boolean },
 ): string {
   const pin = place.home
-    ? `your home (${place.label})`
-    : `${place.label} — ${place.postcode}`;
-  return `🗺 ${NAMES[item.severity]} area: ${item.areaName} (shaded). 📍 ${pin}.`;
+    ? `your home (${esc(place.label)})`
+    : `${esc(place.label)} · ${esc(place.postcode)}`;
+  return `🗺 ${b(`${NAMES[item.severity]} area:`)} ${esc(item.areaName)} (shaded). 📍 ${pin}.`;
 }
 
 function advice(items: FloodItem[]): string[] {
@@ -145,7 +153,7 @@ function advice(items: FloodItem[]): string[] {
   const fresh = freshestItem(items);
   if (fresh) blocks.push(FLOOD_ADVICE[fresh.severity]);
   else if (items.some((i) => !i.ended))
-    blocks.push(`ℹ️ What to do in a flood: ${HELP_URL}`);
+    blocks.push(`ℹ️ ${link("What to do in a flood", HELP_URL)}`);
   const afterWarning = items.some(
     (i) =>
       i.ended &&
@@ -157,15 +165,23 @@ function advice(items: FloodItem[]): string[] {
   return blocks;
 }
 
-function itemText(item: FloodItem, where: string | null): string {
+function itemText(item: FloodItem, to: Recipient | null): string {
   const name = NAMES[item.severity];
-  const suffix = where ? ` — ${where}` : "";
-  const map = `🗺 Full warning and map: ${AREA_URL}${item.areaId}`;
+  // One item: the person's place is the headline. Several: each item under the place.
+  const head = (what: string) => b(to ? `${what}: ${esc(to.label)}` : what);
+  const second = to
+    ? `${esc(to.postcode)} · ${esc(item.areaName)}`
+    : esc(item.areaName);
+  const map = link("🗺 Full warning and map", `${AREA_URL}${item.areaId}`);
 
   if (item.ended) {
+    const warning = item.severity !== "flood_alert";
     return [
-      `✅ ${name} removed${suffix}`,
-      `${item.areaName}: no longer in force.`,
+      head(`✅ ${name} removed`),
+      second,
+      warning
+        ? "No longer in force. Check it's safe before going back."
+        : "No longer in force.",
       map,
     ].join("\n");
   }
@@ -174,21 +190,18 @@ function itemText(item: FloodItem, where: string | null): string {
   const heading =
     previous && previous !== item.severity
       ? RANK[item.severity] > RANK[previous]
-        ? `🔺 ${NAMES[previous]} raised to ${name}${suffix}`
-        : `🔻 ${NAMES[previous]} lowered to ${name}${suffix}`
-      : `${ICONS[item.severity]} ${name}${suffix}`;
+        ? `${item.severity === "severe_flood_warning" ? "🆘" : "🔺"} Raised to ${name}`
+        : `🔻 Lowered to ${name}`
+      : `${ICONS[item.severity]} ${name}`;
 
   const eaLines = (item.eaMessage ?? "")
     .split("\n")
     .map((l) => l.trim())
     .filter(Boolean);
-  const lines = [heading, item.areaName, ""];
-  if (eaLines.length > 0) {
-    // The whole EA message, as received: the channel splits it on whole lines if needed.
-    lines.push(...eaLines);
-    lines.push("");
-  }
-  if (item.river) lines.push(riverLevelLine(item.river), "");
-  lines.push(`Who to call: ${FLOODLINE}`, map);
+  const lines = [head(heading), second, MEANING[item.severity]];
+  // The whole EA message, as received, in a quote: their words, not ours.
+  if (eaLines.length > 0) lines.push("", quote(eaLines.map(esc)));
+  if (item.river) lines.push("", riverLevelLine(item.river));
+  lines.push("", `${FLOODLINE} · ${map}`);
   return lines.join("\n");
 }

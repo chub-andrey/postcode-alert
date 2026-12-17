@@ -6,7 +6,8 @@ import {
   type WeatherLevel,
   weatherLevelName,
 } from "../ingest/met-office-warnings.js";
-import { weatherAdvice } from "./advice.js";
+import { WEATHER_LEVEL_LINE, weatherAdvice } from "./advice.js";
+import { b, esc, i as italic, link, quote } from "./html.js";
 import { when } from "./power.js";
 
 export const WARNINGS_URL =
@@ -52,19 +53,22 @@ export function weatherMessage(
   item: WeatherItem,
   now: Date,
 ): string {
-  const where = `${to.label} (${to.postcode})`;
+  const label = esc(to.label);
+  const latest = link("🗺 Latest warnings", WARNINGS_URL);
   if (item.kind === "cancelled") {
     return [
-      `✅ Cancelled: ${item.title} — ${where}`,
-      `🗺 Latest warnings: ${WARNINGS_URL}`,
+      b(`✅ Cancelled: ${shortTitle(item.title)}, ${label}`),
+      esc(to.postcode),
+      latest,
       "",
       source(item.issuedAt, now),
     ].join("\n");
   }
   if (item.kind === "moved_away") {
     return [
-      `✅ The ${item.title} no longer covers ${where}.`,
-      `🗺 Latest warnings: ${WARNINGS_URL}`,
+      b(`✅ No longer covers ${label}: ${shortTitle(item.title)}`),
+      esc(to.postcode),
+      latest,
       "",
       source(item.issuedAt, now),
     ].join("\n");
@@ -72,31 +76,54 @@ export function weatherMessage(
 
   const previous = item.previousLevel;
   const raised = previous !== null && RANK[item.level] > RANK[previous];
+  const title = shortTitle(item.title);
   const heading =
     previous && previous !== item.level
-      ? `${raised ? "🔺" : "🔻"} ${weatherLevelName(previous)} warning ${raised ? "raised" : "lowered"} to ${item.title}`
+      ? `${raised ? "🔺" : "🔻"} ${raised ? "Raised" : "Lowered"} to ${item.level}: ${title.replace(/^\w+ /, "")}, ${label}`
       : item.kind === "updated"
-        ? `${ICONS[item.level]} Updated: ${item.title}`
-        : `${ICONS[item.level]} ${item.title}`;
+        ? `${ICONS[item.level]} Updated: ${title}, ${label}`
+        : `${ICONS[item.level]} ${title}: ${label}`;
+  // What to do: on a new warning or a raised level, not on every update.
+  const advise = item.kind === "new" || raised;
+  const advice = advise ? weatherAdvice(item.level, item.types ?? []) : "";
+  const was =
+    previous && previous !== item.level
+      ? `Was ${weatherLevelName(previous).toLowerCase()}. `
+      : "";
   return [
-    `${heading} — ${where}`,
-    `From ${when(item.validFrom, now)} until ${when(item.validTo, now)}`,
-    ...(item.change ? ["", `What changed: ${item.change}`] : []),
+    b(heading),
+    `${esc(to.postcode)} · from ${when(item.validFrom, now)} to ${when(item.validTo, now)}`,
+    was + WEATHER_LEVEL_LINE[item.level].replace(/^\S+ \w+: /, ""),
+    ...(item.change ? ["", `${b("What changed:")} ${esc(item.change)}`] : []),
     "",
-    ...item.text.split("\n"),
+    // The Met Office text in full, in a quote: their words, not ours.
+    quote([
+      b("Met Office:"),
+      ...item.text
+        .split("\n")
+        .filter((l) => l.trim())
+        .map(esc),
+    ]),
+    ...(advice ? ["", advice] : []),
     "",
-    // What to do: on a new warning or a raised level, not on every update.
-    ...(item.kind === "new" || raised
-      ? [weatherAdvice(item.level, item.types ?? []), ""]
-      : []),
-    `🗺 Map and details: ${WARNINGS_URL}`,
+    link("🗺 Map and details", WARNINGS_URL),
     "",
     source(item.issuedAt, now),
   ].join("\n");
 }
 
+/** "Amber warning of wind" → "Amber wind warning": how people say it. */
+export function shortTitle(title: string): string {
+  const m = /^(\w+) warning of (.+)$/i.exec(title);
+  if (!m) return esc(title);
+  const types = m[2]!.split(/,? and |, /).map((t) => t.toLowerCase());
+  return esc(`${m[1]} ${types.join(" and ")} warning`);
+}
+
 function source(issuedAt: Date | null, now: Date): string {
   const year = (issuedAt ?? now).getUTCFullYear();
   const issued = issuedAt ? `, issued ${when(issuedAt, now)}` : "";
-  return `Source: Met Office Weather Warnings${issued}. © Crown copyright ${year}, Met Office`;
+  return italic(
+    `Met Office Weather Warnings${issued}. © Crown copyright ${year}, Met Office`,
+  );
 }

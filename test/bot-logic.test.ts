@@ -78,33 +78,29 @@ describe("BotLogic", () => {
     await logic.start("1");
 
     expect((await logic.text("1", "sw1a 1aa")).reply.text).toBe(
-      "SW1A 1AA: found. What should I call it? Send a short name, e.g. Home, Mum or Work.",
+      "<b>SW1A 1AA: found.</b> What should I call it? Send a short name, e.g. Home, Mum or Work.",
     );
     const { reply, added } = await logic.text("1", "Home");
 
     expect(added).toBe(true);
     expect(reply.text).toBe(
       [
-        "✅ Added: Home — SW1A 1AA",
+        "<b>✅ Added: Home · SW1A 1AA</b>",
         "",
-        "🌊 Floods: homes here can flood. Environment Agency flood warning area: Tidal Thames at Westminster.",
-        "You'll get flood alerts.",
-        "ℹ️ Get ready: https://www.gov.uk/prepare-for-flooding",
-        "",
-        "Right now: no flood warnings or alerts in force here.",
-        "",
-        "🕘 Past floods: no Flood Warnings for this area since 2006. (Environment Agency records)",
-        "",
-        "Also sign up for free official flood warnings by phone, text or email: https://www.gov.uk/sign-up-for-flood-warnings",
-        "",
-        "Hard to get home insurance because of flood risk? Flood Re helps insurers offer lower-cost cover for many homes built before 2009: https://www.floodre.co.uk/find-an-insurer/",
+        "🌊 <b>Homes here can flood.</b> You'll get flood alerts for Tidal Thames at Westminster.",
+        "Nothing in force now.",
         "",
         "💨 Air pollution: no forecast yet. I'll tell you if it's forecast to be High.",
         "",
-        "📻 If the internet or power goes down: BBC Radio London, 94.9 FM",
-        "",
         // SW1A 1AA is 27 m from the area's edge: its own homes may be in or out.
-        "📍 This postcode is on the edge of a flood area: some homes are in it, some are not. Send your home's exact spot and flood alerts will be about your house, not the whole postcode. Only that one point is kept.",
+        "📍 <b>This postcode is on the edge of a flood area.</b> Some homes are in it, some are not. Send your home's exact spot and flood alerts will be about your house, not the whole postcode. Only that one point is kept.",
+        "",
+        "<blockquote><b>Worth knowing</b>",
+        '• <a href="https://www.gov.uk/sign-up-for-flood-warnings">Sign up for free official flood warnings</a> by phone, text or email',
+        '• <a href="https://www.gov.uk/prepare-for-flooding">Get ready for a flood</a>',
+        '🏠 <b>Flood insurance hard to get?</b> <a href="https://www.floodre.co.uk/find-an-insurer/">Flood Re</a> helps insurers offer lower-cost cover for many homes built before 2009.',
+        "🕘 Past floods: no Flood Warnings for this area since 2006. <i>(Environment Agency records)</i>",
+        "📻 No internet or power: <b>BBC Radio London 94.9 FM</b></blockquote>",
       ].join("\n"),
     );
     expect(reply.buttons).toEqual([
@@ -118,7 +114,7 @@ describe("BotLogic", () => {
       ],
     ]);
     expect((await logic.list("1")).text).toBe(
-      "Your postcodes:\n• Home — SW1A 1AA: flood warning area",
+      "<b>Your postcodes</b>\n• Home · SW1A 1AA: flood warning area",
     );
   });
 
@@ -127,17 +123,21 @@ describe("BotLogic", () => {
     // No postcodes yet: everything.
     const all = (await logic.support("9")).text;
     expect(all).toMatch(
-      /^🤝 What help can I get\?\n\n⚡ Power cuts\n\n💷 Off for 12 hours/,
+      /^<b>🤝 What help can I get\?<\/b>\n\n<b>⚡ Power cuts<\/b>\n\n💷 <b>Off for 12 hours/,
     );
-    expect(all).toContain("🤝 Over State Pension age");
-    expect(all).toContain("🌊 Floods\n\nHelp after a flood:");
-    expect(all).not.toContain("Flood Re helps insurers");
+    expect(all).toContain(
+      "🤝 <b>Priority Services Register</b>: over State Pension age",
+    );
+    expect(all).toContain(
+      "<b>🌊 Floods</b>\n<blockquote><b>Help after a flood</b>",
+    );
+    expect(all).not.toContain("helps insurers");
 
     await logic.text("9", "sw1a 1aa");
     await logic.text("9", "Home"); // in a flood warning area (fake EA)
     const pressed = await logic.callback("9", "help");
     expect(pressed.edit).toBeNull(); // the alert stays; only its button goes
-    expect(pressed.reply?.text).toContain("Flood Re helps insurers");
+    expect(pressed.reply?.text).toContain("Flood Re</a> helps insurers");
     expect(pressed.reply?.text).toBe((await logic.support("9")).text);
   });
 
@@ -149,7 +149,7 @@ describe("BotLogic", () => {
     expect(text).toContain("NIE Networks");
     expect(text).not.toContain("ofgem.gov.uk");
     expect(text).not.toContain("Cold Weather Payment");
-    expect(text).not.toContain("Help after a flood:");
+    expect(text).not.toContain("Help after a flood");
     expect((await logic.support("6")).text).not.toContain("NIE Networks");
   });
 
@@ -158,8 +158,18 @@ describe("BotLogic", () => {
     await logic.text("8", "CF10 1AA"); // Wales in the fake lookup
     await logic.text("8", "Work");
     const text = (await logic.support("8")).text;
-    expect(text).not.toContain("Help after a flood:");
+    expect(text).not.toContain("Help after a flood");
     expect(text).toContain("⚡ Power cuts");
+  });
+
+  it("escapes a name that looks like HTML, so Telegram shows it as typed", async () => {
+    const logic = bot();
+    await logic.text("4", "SW1A 1AA");
+    const { reply } = await logic.text("4", "<b>Mum & Dad</b>");
+    expect(reply.text).toMatch(
+      /^<b>✅ Added: &lt;b&gt;Mum &amp; Dad&lt;\/b&gt; · SW1A 1AA<\/b>/,
+    );
+    expect((await logic.list("4")).text).toContain("&lt;b&gt;Mum &amp; Dad");
   });
 
   it("remembers the postcode between updates, each handled by a new BotLogic", async () => {
@@ -172,7 +182,7 @@ describe("BotLogic", () => {
     const { reply, added } = await update().text("1", "Home");
 
     expect(added).toBe(true);
-    expect(reply.text).toMatch(/^✅ Added: Home — SY10 8PG/);
+    expect(reply.text).toMatch(/^<b>✅ Added: Home · SY10 8PG<\/b>/);
     // No county or district from the fake lookup: no radio tip rather than a guess.
     expect(reply.text).not.toMatch(/📻/);
   });
@@ -197,7 +207,7 @@ describe("BotLogic", () => {
     const { reply } = await logic.text("1", "Home");
 
     expect(reply.text).toMatch(
-      /\n\nRight now: Flood Warning in force — Tidal Thames at Westminster\.\nDetails in the next message\.\n/,
+      /\n<b>Right now: Flood Warning in force<\/b> for Tidal Thames at Westminster\.\nDetails in the next message\.\n/,
     );
   });
 
@@ -277,7 +287,7 @@ describe("BotLogic", () => {
     const data = buttons![0]![0]!.data;
 
     expect(await logic.callback("1", data)).toEqual({
-      edit: "Removed Home — SW1A 1AA. No more alerts for it.",
+      edit: "Removed Home · SW1A 1AA. No more alerts for it.",
       subscriptionsChanged: true,
     });
     expect((await logic.callback("1", data)).edit).toBe(
@@ -296,7 +306,7 @@ describe("BotLogic", () => {
     expect((await logic.callback("2", data)).edit).toBe(
       "That postcode was already removed.",
     );
-    expect((await logic.list("1")).text).toMatch(/Home — SW1A 1AA/);
+    expect((await logic.list("1")).text).toMatch(/Home · SW1A 1AA/);
   });
 
   it("deletes all data only after confirmation", async () => {

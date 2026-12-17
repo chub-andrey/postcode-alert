@@ -1,10 +1,11 @@
 // Every user-facing bot text lives here, so it can be reviewed and translated in one place.
-// Plain text only (no HTML), so a long message can never break on a cut tag.
+// Telegram HTML (src/messages/html.ts): anything a person typed goes through esc().
 
 import type { FloodStatus } from "../subscriptions.js";
 import type { HomeRisk } from "../home-risk.js";
 import type { RiskBand } from "../ingest/ea-home-risk.js";
 import { type FloodSeverity, floodSeverityName } from "./flood.js";
+import { b, esc, link } from "./html.js";
 
 export const BOT_DESCRIPTION =
   "Emergency alerts for your UK postcodes: floods, power cuts, Met Office weather warnings and air pollution. " +
@@ -28,37 +29,39 @@ export const BOT_COMMANDS = [
 
 /** A button naming one of the person's postcodes. */
 export const postcodeButton = (label: string, postcode: string) =>
-  `${label} — ${postcode}`;
+  `${label} · ${postcode}`;
 
 /** Under flood alerts for postcodes on the edge of a flood area. */
-export const HOME_BUTTON_TEXT = "Is this really about my house?";
+export const HOME_BUTTON_TEXT = "Is this my house?";
 
 export const text = {
   welcome:
-    "Hello! I send alerts about emergencies that affect your postcodes: floods, severe weather, power cuts and air pollution.\n\n" +
-    "Send me a postcode to start, e.g. SW1A 1AA.\n\n" +
-    "Alerts come at any hour. To keep the night quiet, use /quiet: urgent ones (like a Severe Flood Warning) still come at once.",
+    `👋 ${b("I'll warn you about emergencies at your postcodes")}\n` +
+    "Floods, severe weather, power cuts and air pollution, from official sources.\n\n" +
+    `${b("Send me a postcode to start")}, e.g. SW1A 1AA.\n\n` +
+    "Alerts can come at any hour. Use /quiet to keep the night quiet: urgent ones still come at once.",
   help:
-    "Send a postcode to add it (up to 5). I'll ask what to call it, e.g. Home or Mum.\n\n" +
-    "/status – what's happening at your postcodes now\n/support – what help you can get (power cut payments, after a flood)\n/list – your postcodes\n/home – set your home's exact spot, for postcodes on the edge of a flood area\n/quiet – quiet hours at night\n/remove – stop alerts for one postcode\n/delete – delete all your data\n\n" +
-    "I only message you when something affects your postcodes, and once a month if all has been quiet, so you know I am still watching.",
+    `${b("Send a postcode")} to add it (up to 5). I'll ask what to call it, e.g. Home or Mum.\n\n` +
+    "/status — what's happening now\n/support — help you can get\n/list — your postcodes\n/home — your home's exact spot\n/quiet — quiet hours at night\n/remove — stop one postcode\n/delete — delete all your data\n\n" +
+    "I only message you when something affects your postcodes, and once a month if all has been quiet.",
   askLabel: (postcode: string) =>
-    `${postcode}: found. What should I call it? Send a short name, e.g. Home, Mum or Work.`,
+    `${b(`${esc(postcode)}: found.`)} What should I call it? Send a short name, e.g. Home, Mum or Work.`,
   cancelled: "OK, cancelled.",
   invalidPostcode:
     "That doesn't look like a UK postcode. Try again, e.g. SW1A 1AA.",
   notFound: (postcode: string) =>
-    `I can't find ${postcode}. Please check it and try again.`,
+    `I can't find ${esc(postcode)}. Please check it and try again.`,
   terminated: (postcode: string) =>
-    `${postcode} is no longer in use. Try the current postcode for that address.`,
+    `${esc(postcode)} is no longer in use. Try the current postcode for that address.`,
   noLocation: (postcode: string) =>
-    `${postcode} exists but has no map location, so I can't check alerts for it.`,
+    `${esc(postcode)} exists but has no map location, so I can't check alerts for it.`,
   lookupFailed:
     "I couldn't check that postcode just now. Please try again in a minute.",
   badLabel: "Please send a short name, up to 30 characters, e.g. Home.",
-  duplicatePostcode: (postcode: string) => `You already follow ${postcode}.`,
+  duplicatePostcode: (postcode: string) =>
+    `You already follow ${esc(postcode)}.`,
   duplicateLabel: (label: string) =>
-    `You already use the name "${label}". Send another name.`,
+    `You already use the name "${esc(label)}". Send another name.`,
   limitReached:
     "You can follow up to 5 postcodes. Remove one with /remove first.",
   /** `areas`: names of the flood areas that make this postcode relevant, nearest first. */
@@ -70,7 +73,7 @@ export const text = {
     now: { severity: FloodSeverity; areaName: string }[] = [],
   ) =>
     [
-      `✅ Added: ${label} — ${postcode}`,
+      b(`✅ Added: ${esc(label)} · ${esc(postcode)}`),
       "",
       floodLine(flood, areas),
       ...rightNow(flood, now),
@@ -79,9 +82,9 @@ export const text = {
     "You don't follow any postcodes yet. Send me one, e.g. SW1A 1AA.",
   list: (items: { label: string; postcode: string; flood: FloodStatus }[]) =>
     [
-      "Your postcodes:",
+      b("Your postcodes"),
       ...items.map(
-        (i) => `• ${i.label} — ${i.postcode}: ${floodShort(i.flood)}`,
+        (i) => `• ${esc(i.label)} · ${esc(i.postcode)}: ${floodShort(i.flood)}`,
       ),
     ].join("\n"),
   removePick: "Which postcode should I stop alerts for?",
@@ -89,19 +92,19 @@ export const text = {
   quiet: (from: string | null, to: string | null) =>
     [
       from && to
-        ? `🌙 Quiet hours: ${from}–${to}, UK time.`
-        : "🌙 Quiet hours are off: alerts come at any hour.",
+        ? `${b(`🌙 Quiet hours: ${from}–${to}`)}\nUK time.`
+        : `${b("🌙 Quiet hours: off")}\nAlerts come at any hour.`,
       "",
-      "In quiet hours, alerts wait until the morning. These still come at once, because they can't wait: Severe Flood Warnings, red weather warnings, Emergency Alerts and a new power cut.",
+      "In quiet hours, alerts wait until morning. These still come at once, because they can't wait: Severe Flood Warnings, red weather warnings, Emergency Alerts and a new power cut.",
       "",
-      "Pick quiet hours:",
+      b("Pick quiet hours:"),
     ].join("\n"),
   quietSet: (from: string, to: string) =>
     `🌙 Quiet hours set: ${from}–${to}, UK time. Change them any time with /quiet.`,
   quietOff: "🔔 Quiet hours off: alerts come at any hour.",
   quietOffButton: "Off",
   removed: (label: string, postcode: string) =>
-    `Removed ${label} — ${postcode}. No more alerts for it.`,
+    `Removed ${esc(label)} · ${esc(postcode)}. No more alerts for it.`,
   alreadyGone: "That postcode was already removed.",
   deleteConfirm:
     "Delete all your data? This removes all your postcodes and alert history, and I'll stop messaging you. It can't be undone.",
@@ -113,8 +116,7 @@ export const text = {
     "There's nothing to delete: I don't hold any data about you.",
 
   // --- The home's exact spot (only for postcodes on the edge of a flood area) ---
-  homeOffer:
-    "📍 This postcode is on the edge of a flood area: some homes are in it, some are not. Send your home's exact spot and flood alerts will be about your house, not the whole postcode. Only that one point is kept.",
+  homeOffer: `📍 ${b("This postcode is on the edge of a flood area.")} Some homes are in it, some are not. Send your home's exact spot and flood alerts will be about your house, not the whole postcode. Only that one point is kept.`,
   homeSet: "📍 Set my home's spot",
   homeSkip: "Skip",
   homeSkipped:
@@ -122,7 +124,7 @@ export const text = {
   homePick: "Which postcode is your home's spot for?",
   homeAsk: (label: string, postcode: string) =>
     [
-      `Send the spot of your home for ${label} — ${postcode}:`,
+      b(`Send the spot of your home for ${esc(label)} · ${esc(postcode)}:`),
       '• At home now? Tap "📍 Send where I am now" below.',
       "• Not at home? Tap 📎, choose Location, move the pin onto your house and send it.",
       "",
@@ -132,7 +134,7 @@ export const text = {
   homeWaiting:
     "Send a location (📎, then Location), or /cancel to keep going by the postcode.",
   homeTooFar: (postcode: string, km: string) =>
-    `That spot is ${km} km from ${postcode}. Send the spot of your home at that postcode, or /cancel.`,
+    `That spot is ${km} km from ${esc(postcode)}. Send the spot of your home at that postcode, or /cancel.`,
   homeSaved: (
     label: string,
     postcode: string,
@@ -140,7 +142,7 @@ export const text = {
     risk: HomeRisk | null = null,
   ) =>
     [
-      `✅ Saved your home's spot for ${label} — ${postcode}.`,
+      b(`✅ Saved your home's spot for ${esc(label)} · ${esc(postcode)}.`),
       homeFlood(flood),
       ...(risk ? ["", homeRiskText(risk)] : []),
     ].join("\n"),
@@ -175,7 +177,7 @@ export function homeRiskText(risk: HomeRisk): string {
     );
   }
   lines.push(
-    "This comes from official maps and is a guide only: water can reach places they miss. If it is rising near you, follow the warnings.",
+    "<i>This comes from official maps and is a guide only: water can reach places they miss. If it is rising near you, follow the warnings.</i>",
   );
   return lines.join("\n");
 }
@@ -196,15 +198,15 @@ function homeFlood(flood: FloodStatus): string {
   }
 }
 
-const PREPARE = "ℹ️ Get ready: https://www.gov.uk/prepare-for-flooding";
+export const PREPARE = `• ${link("Get ready for a flood", "https://www.gov.uk/prepare-for-flooding")}`;
 
 function floodLine(flood: FloodStatus, areas: string[]): string {
-  const named = areas.length > 0 ? `: ${areas.join("; ")}` : "";
+  const named = areas.length > 0 ? ` for ${esc(areas.join("; "))}` : "";
   switch (flood) {
     case "in_warning_area":
-      return `🌊 Floods: homes here can flood. Environment Agency flood warning area${named}.\nYou'll get flood alerts.\n${PREPARE}`;
+      return `🌊 ${b("Homes here can flood.")} You'll get flood alerts${named}.`;
     case "in_alert_area":
-      return `🌊 Floods: you're in a wide flood alert area${named}. Nearby land and roads can flood.\nYou'll get flood alerts.\n${PREPARE}`;
+      return `🌊 ${b("You're in a wide flood alert area.")} Nearby land and roads can flood. You'll get flood alerts${named}.`;
     case "not_in_area":
       return "🌊 Floods: your area is not in an Environment Agency flood warning area.";
     case "unavailable":
@@ -235,13 +237,11 @@ function rightNow(
   now: { severity: FloodSeverity; areaName: string }[],
 ): string[] {
   if (flood !== "in_warning_area" && flood !== "in_alert_area") return [];
-  if (now.length === 0)
-    return ["", "Right now: no flood warnings or alerts in force here."];
+  if (now.length === 0) return ["Nothing in force now."];
   return [
-    "",
     ...now.map(
       (f) =>
-        `Right now: ${floodSeverityName(f.severity)} in force — ${f.areaName}.`,
+        `${b(`Right now: ${floodSeverityName(f.severity)} in force`)} for ${esc(f.areaName)}.`,
     ),
     "Details in the next message.",
   ];

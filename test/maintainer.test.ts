@@ -79,10 +79,10 @@ describe("checkFeeds", () => {
     await checkFeeds(db, box.send, NOW);
     expect(box.sent).toEqual([
       [
-        "⚠️ Feed down: National Grid Electricity Distribution power cuts",
-        "Last worked: 09:48 today. Failures in a row: 3.",
-        "Last error: HTTP 503",
-        'Users see "no data right now" for it in /status until it works again.',
+        "<b>⚠️ Feed down: National Grid Electricity Distribution power cuts</b>",
+        "3 failures in a row · last worked 09:48 today",
+        "<code>HTTP 503</code>",
+        "Users see “no data right now” for it in /status until it works again.",
       ].join("\n"),
     ]);
 
@@ -90,7 +90,7 @@ describe("checkFeeds", () => {
     await worked("nged", later);
     await checkFeeds(db, box.send, later);
     expect(box.sent[1]).toBe(
-      "✅ Feed working again: National Grid Electricity Distribution power cuts (reported down 25 min ago).",
+      "<b>✅ Feed working again: National Grid Electricity Distribution power cuts</b>\nReported down 25 min ago.",
     );
   });
 
@@ -102,9 +102,9 @@ describe("checkFeeds", () => {
 
     expect(box.sent[0]).toBe(
       [
-        "⚠️ Feed quiet: Met Office weather warnings",
-        "Last worked: 09:49 today. No poll has failed: it has not been polled since, or its polls hang.",
-        'Users see "no data right now" for it in /status until it works again.',
+        "<b>⚠️ Feed quiet: Met Office weather warnings</b>",
+        "No poll has failed: it has not been polled since, or its polls hang · last worked 09:49 today",
+        "Users see “no data right now” for it in /status until it works again.",
       ].join("\n"),
     );
   });
@@ -126,7 +126,7 @@ describe("checkFeeds", () => {
       woke,
     );
     expect(box.sent[0]).toMatch(
-      /^⚠️ Feed quiet: Met Office weather warnings\n/,
+      /^<b>⚠️ Feed quiet: Met Office weather warnings<\/b>\n/,
     );
   });
 
@@ -153,7 +153,9 @@ describe("checkFeeds", () => {
     for (let i = 0; i < 3; i++)
       await recordFailure(db, "postcodes_io", new Error("timed out"));
     await checkFeeds(db, box.send, NOW);
-    expect(box.sent[0]).toMatch(/^⚠️ Feed down: postcodes.io lookups\n/);
+    expect(box.sent[0]).toMatch(
+      /^<b>⚠️ Feed down: postcodes.io lookups<\/b>\n/,
+    );
   });
 
   it("tries again next round when the message could not be sent", async () => {

@@ -255,16 +255,16 @@ describe("every other source, from its answer to the message", () => {
 
   it("UKHSA cold and heat alerts", async () => {
     const amber = await first("cold_amber");
-    expect(amber.text).toContain("Amber Cold-Health Alert for London");
+    expect(amber.text).toContain("Amber cold-health alert: Test place");
     expect(amber.text).toContain("Cold Weather Payment");
     expect((await first("cold_raised")).text).toContain(
-      "raised from Amber to Red",
+      "Raised from Amber to Red",
     );
-    expect((await first("cold_new_dates")).text).toContain("new dates");
+    expect((await first("cold_new_dates")).text).toContain("New dates");
     expect((await first("cold_ended")).text).toContain("has ended");
     expect((await first("cold_yellow")).result.sent).toBe(0);
     const heat = await first("heat_amber");
-    expect(heat.text).toContain("Heat-Health Alert");
+    expect(heat.text).toContain("heat-health alert");
     expect(heat.text).not.toContain("Cold Weather Payment");
   });
 
@@ -303,7 +303,7 @@ describe("every other source, from its answer to the message", () => {
     expect(back.texts).toHaveLength(1);
     expect(back.texts[0]).toContain("Feed working again");
     expect((await first("new_user")).text).toBe(
-      "[TEST] 👤 New user, 1 postcode (England). People receiving alerts now: 1 (not counting you).",
+      "[TEST] <b>👤 New user: 1 postcode (England)</b>\nPeople receiving alerts now: 1, not counting you.",
     );
   });
 });

@@ -341,19 +341,19 @@ describe("notifyWeather", () => {
       {
         to: home,
         text: [
-          "🟡 Yellow warning of wind — Home (SY10 8PG)",
-          "From 06:00 tomorrow until 21:00 tomorrow",
+          "<b>🟡 Yellow wind warning: Home</b>",
+          "SY10 8PG · from 06:00 tomorrow to 21:00 tomorrow",
+          "Read the warning to check if it could affect you.",
           "",
+          "<blockquote><b>Met Office:</b>",
           "Test headline: strong winds may cause disruption.",
           "Test line one: delays to travel are possible.",
           "Test line two: some short power cuts may occur.",
-          "Test further details.",
+          "Test further details.</blockquote>",
           "",
-          "🟡 Yellow: Read the warning to check if it could affect you.",
+          '<a href="https://weather.metoffice.gov.uk/warnings-and-advice/uk-warnings">🗺 Map and details</a>',
           "",
-          "🗺 Map and details: https://weather.metoffice.gov.uk/warnings-and-advice/uk-warnings",
-          "",
-          "Source: Met Office Weather Warnings, issued 09:30 today. © Crown copyright 2026, Met Office",
+          "<i>Met Office Weather Warnings, issued 09:30 today. © Crown copyright 2026, Met Office</i>",
         ].join("\n"),
       },
     ]);
@@ -394,23 +394,23 @@ describe("notifyWeather", () => {
     const raised = (await notify()).sent[0]!.text;
 
     expect(updated).toMatch(
-      /^🟡 Updated: Yellow warning of wind — Home \(SY10 8PG\)\nFrom 06:00 tomorrow until 06:00 Sat 19 Dec\n\nWhat changed: Test: end time extended\.\n/,
+      /^<b>🟡 Updated: Yellow wind warning, Home<\/b>\nSY10 8PG · from 06:00 tomorrow to 06:00 Sat 19 Dec\nRead the warning to check if it could affect you\.\n\n<b>What changed:<\/b> Test: end time extended\.\n/,
     );
     expect(raised).toMatch(
-      /^🔺 Yellow warning raised to Amber warning of wind — Home \(SY10 8PG\)\n/,
+      /^<b>🔺 Raised to amber: wind warning, Home<\/b>\nSY10 8PG · from 06:00 tomorrow to 21:00 tomorrow\nWas yellow\. Think about changing your plans/,
     );
     // Advice on a new warning and a raised level, not on an update at the same level.
-    expect(updated).not.toContain("🟡 Yellow: Read the warning");
+    expect(updated).not.toContain("What to do");
     expect(raised).toContain(
       [
-        "🟠 Amber: Think about changing your plans and act to protect yourself and your property.",
+        "<blockquote><b>What to do</b>",
         "• Secure or bring in bins, garden furniture and trampolines",
         "• Stay indoors as much as you can. Don't walk or shelter close to buildings and trees",
         "• If you must drive, slow down and give cyclists, motorbikes, lorries and buses more room",
         "• At the coast, keep back from large waves. Emergency: 999, ask for the Coastguard",
-        "More: https://weather.metoffice.gov.uk/warnings-and-advice/seasonal-advice/stay-safe-in-strong-wind",
+        '<a href="https://weather.metoffice.gov.uk/warnings-and-advice/seasonal-advice/stay-safe-in-strong-wind">More from the Met Office</a></blockquote>',
         "",
-        "🗺 Map and details:",
+        '<a href="https://weather.metoffice.gov.uk/warnings-and-advice/uk-warnings">🗺 Map and details</a>',
       ].join("\n"),
     );
   });
@@ -424,7 +424,7 @@ describe("notifyWeather", () => {
     const { sent } = await notify();
 
     expect(sent.map((m) => m.text.split("\n")[0])).toEqual([
-      "✅ The Yellow warning of wind no longer covers Home (SY10 8PG).",
+      "<b>✅ No longer covers Home: Yellow wind warning</b>",
     ]);
     expect((await notify()).sent).toEqual([]);
   });
@@ -438,7 +438,7 @@ describe("notifyWeather", () => {
     const cancelled = await notify();
 
     expect(cancelled.sent.map((m) => m.text.split("\n")[0])).toEqual([
-      "✅ Cancelled: Yellow warning of wind — Home (SY10 8PG)",
+      "<b>✅ Cancelled: Yellow wind warning, Home</b>",
     ]);
 
     await db.query("TRUNCATE events CASCADE");
@@ -462,9 +462,7 @@ describe("notifyWeather", () => {
 
     await publish(warning({ warningVersion: "2.0", warningLevel: "RED" }));
     const { sent } = await notify();
-    expect(sent[0]!.text).toMatch(
-      /^🔴 Red warning of wind — Home \(SY10 8PG\)\n/,
-    );
+    expect(sent[0]!.text).toMatch(/^<b>🔴 Red wind warning: Home<\/b>\n/);
   });
 
   it("does not warn about a warning that is already over", async () => {

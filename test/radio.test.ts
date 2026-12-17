@@ -149,9 +149,7 @@ describe("radioLine", () => {
         mhz: 96,
         site: "The Wrekin",
       }),
-    ).toBe(
-      "📻 If the internet or power goes down: BBC Radio Shropshire, 96.0 FM",
-    );
+    ).toBe("📻 No internet or power: <b>BBC Radio Shropshire 96.0 FM</b>");
     expect(radioLine(null)).toBeNull();
   });
 });
