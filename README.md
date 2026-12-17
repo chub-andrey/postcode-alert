@@ -90,7 +90,7 @@ The postcode card and `/status` show past flood warnings for the postcode's floo
 
 ### Maintainer alerts
 
-With `MAINTAINER_TELEGRAM_CHAT_ID` set in `.env` (your own chat id with the bot), the bot messages you when a feed goes down (three failures in a row, or no success for longer than the feed allows) and again when it works, once each. It also reports, at most once an hour each, a crashed round, an update it could not answer, alert messages that could not be sent, postcodes.io failing, and flood warnings whose area outline could not be fetched (nobody can get those). Once a month it also compares the saved BBC transmitter list with Ofcom's and sends the result. Without it, these go to the log only.
+With `MAINTAINER_TELEGRAM_CHAT_ID` set in `.env` (your own chat id with the bot), the bot messages you when a feed goes down (three failures in a row) or quiet (no success for longer than the feed allows, counting only time the bot was running, so a computer that slept does not raise it) and again when it works, once each. It also reports, at most once an hour each, a crashed round, an update it could not answer, alert messages that could not be sent, postcodes.io failing, and flood warnings whose area outline could not be fetched (nobody can get those). Once a month it also compares the saved BBC transmitter list with Ofcom's and sends the result. Without it, these go to the log only.
 
 ### Weekly numbers
 

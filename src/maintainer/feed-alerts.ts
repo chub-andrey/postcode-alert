@@ -20,10 +20,16 @@ interface HealthRow {
   down_alerted_at: Date | null;
 }
 
+/**
+ * awakeSince: when the bot last started or woke after the computer slept. A feed is
+ * judged quiet only on time the bot was running: while it was stopped or asleep
+ * nothing polled, and that is not the feed's fault.
+ */
 export async function checkFeeds(
   db: pg.ClientBase,
   send: MaintainerSend,
   now: Date = new Date(),
+  awakeSince: Date | null = null,
 ): Promise<{ down: string[]; recovered: string[] }> {
   const rows = await db.query<HealthRow>(
     `SELECT source, last_success_at, last_failure_at, last_error, consecutive_failures,
@@ -34,7 +40,8 @@ export async function checkFeeds(
   for (const feed of FEEDS) {
     const h = rows.rows.find((r) => r.source === feed.source);
     if (!h) continue; // never polled (e.g. no key): the bot logs that at start
-    const since = h.last_success_at ?? h.last_failure_at;
+    const last = h.last_success_at ?? h.last_failure_at;
+    const since = last && awakeSince && awakeSince > last ? awakeSince : last;
     const stale =
       since !== null && now.getTime() - since.getTime() > feed.staleMs;
     const down = h.consecutive_failures >= FAILURES_TO_ALERT || stale;

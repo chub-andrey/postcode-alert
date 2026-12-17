@@ -10,9 +10,12 @@ export function feedDownMessage(
   error: string | null,
   now: Date,
 ): string {
+  const worked = `Last worked: ${lastSuccess ? when(lastSuccess, now) : "never"}.`;
   return [
-    `⚠️ Feed down: ${name}`,
-    `Last worked: ${lastSuccess ? when(lastSuccess, now) : "never"}. Failures in a row: ${failures}.`,
+    failures > 0 ? `⚠️ Feed down: ${name}` : `⚠️ Feed quiet: ${name}`,
+    failures > 0
+      ? `${worked} Failures in a row: ${failures}.`
+      : `${worked} No poll has failed: it has not been polled since, or its polls hang.`,
     ...(error ? [`Last error: ${error}`] : []),
     'Users see "no data right now" for it in /status until it works again.',
   ].join("\n");

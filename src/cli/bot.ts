@@ -255,7 +255,7 @@ async function round(): Promise<void> {
       );
     }
     console.log(`${clock()}  Met Office warnings: ${weatherReport}`);
-    await checkFeeds(client, toMaintainer);
+    await checkFeeds(client, toMaintainer, new Date(), awakeSince);
     await checkFloodOutlines(client, report);
     void inBackground("maintenance", async (c) => {
       await monthlyRadioCheck(c, toMaintainer);
@@ -337,6 +337,23 @@ if (!maintainerChat) {
   );
 }
 
+/**
+ * When the bot started or last woke: a Mac that sleeps stops every timer, and on waking
+ * the feeds need a round or two to poll before their silence means anything.
+ */
+let awakeSince = new Date();
+let lastBeat = Date.now();
+const heartbeat = setInterval(() => {
+  const now = Date.now();
+  if (now - lastBeat > 60_000) {
+    awakeSince = new Date(now);
+    console.log(
+      `${clock()}  Woke after ${Math.round((now - lastBeat) / 60_000)} min asleep`,
+    );
+  }
+  lastBeat = now;
+}, 15_000);
+
 serially(weatherRound);
 serially(round);
 const timer = setInterval(() => serially(round), INTERVAL_MS);
@@ -345,6 +362,7 @@ const weatherTimer = setInterval(() => serially(weatherRound), WEATHER_POLL_MS);
 async function stop(): Promise<void> {
   clearInterval(timer);
   clearInterval(weatherTimer);
+  clearInterval(heartbeat);
   await bot.stop();
   await queue;
   await pool.end();
