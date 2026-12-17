@@ -41,6 +41,10 @@ export const ADVICE_SOURCES: AdviceSource[] = [
     phrases: ["phone", "text", "email", "free"],
   },
   {
+    url: "https://www.gov.uk/check-long-term-flood-risk",
+    phrases: ["long term flood risk", "rivers and sea"],
+  },
+  {
     url: "https://www.floodre.co.uk/find-an-insurer/",
     phrases: ["insurer", "Flood Re"],
   },

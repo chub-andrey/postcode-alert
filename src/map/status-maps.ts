@@ -20,6 +20,60 @@ export interface MapImage {
   caption: string;
 }
 
+/** How far around the postcode the card's map shows: the 500 m it is matched on, and a margin. */
+const CARD_MAP_METRES = 700;
+
+/**
+ * The map on the card when a postcode is added in or near a flood area: the nearest area of
+ * that kind, close up around the postcode, so its edge can be seen. Null if it cannot be drawn.
+ */
+export async function floodAreaCardMap(
+  db: pg.ClientBase,
+  subscriptionId: string,
+  kind: "warning" | "alert",
+  tiles: TileSource,
+): Promise<MapImage | null> {
+  const row = await db.query<{
+    outline: string;
+    area: string;
+    label: string;
+    postcode: string;
+    lat: number;
+    lon: number;
+    home: boolean;
+  }>(
+    `SELECT ST_AsGeoJSON(fa.geometry) AS outline, fa.label AS area, s.label, s.postcode,
+            ST_Y(${FLOOD_POINT}::geometry) AS lat, ST_X(${FLOOD_POINT}::geometry) AS lon,
+            s.home_location IS NOT NULL AS home
+     FROM subscriptions s
+     JOIN flood_areas fa ON fa.kind = $2 AND fa.geometry IS NOT NULL
+       AND ST_DWithin(fa.geometry, ${FLOOD_POINT}, ${FLOOD_RADIUS})
+     WHERE s.id = $1
+     ORDER BY ST_Distance(fa.geometry, ${FLOOD_POINT}), fa.id LIMIT 1`,
+    [subscriptionId, kind],
+  );
+  const pin = row.rows[0];
+  if (!pin) return null;
+  try {
+    const png = await withTimeout(
+      renderMap(
+        JSON.parse(pin.outline) as Outline,
+        pin,
+        tiles,
+        CARD_MAP_METRES,
+      ),
+      MAP_TIMEOUT_MS,
+    );
+    return {
+      png,
+      caption: statusMapCaption(`Flood ${kind} area: ${pin.area}`, pin),
+    };
+  } catch (err) {
+    console.warn(`Card map for subscription ${subscriptionId} skipped:`, err);
+    return null;
+  }
+}
+
 /** A map that takes longer than this is skipped. */
 const MAP_TIMEOUT_MS = 20_000;
 

@@ -103,15 +103,34 @@ export function osmTiles(fetchFn: Fetch = fetch): TileSource {
   };
 }
 
-/** A PNG map of the outline with a pin, and the OSM attribution in the corner. */
+/** The corners of a square this many metres from the pin each way. */
+export function boxAround(pin: Point, metres: number): Point[] {
+  const dLat = metres / 111_320;
+  const dLon = metres / (111_320 * Math.cos((pin.lat * Math.PI) / 180));
+  return [
+    { lat: pin.lat - dLat, lon: pin.lon - dLon },
+    { lat: pin.lat + dLat, lon: pin.lon + dLon },
+  ];
+}
+
+/**
+ * A PNG map of the outline with a pin, and the OSM attribution in the corner. It shows the
+ * whole outline, or with aroundMetres only the ground that far around the pin, so the edge
+ * of a big area near the pin can be seen.
+ */
 export async function renderMap(
   outline: Outline,
   pin: Point,
   tiles: TileSource,
+  aroundMetres?: number,
 ): Promise<Buffer> {
   const shape = rings(outline);
-  const zoom = fitZoom([...shape.flat(), pin]);
-  const all = [...shape.flat(), pin].map((p) => project(p, zoom));
+  const shown =
+    aroundMetres === undefined
+      ? [...shape.flat(), pin]
+      : boxAround(pin, aroundMetres);
+  const zoom = fitZoom(shown);
+  const all = shown.map((p) => project(p, zoom));
   const minX = Math.min(...all.map((q) => q.x));
   const maxX = Math.max(...all.map((q) => q.x));
   const minY = Math.min(...all.map((q) => q.y));

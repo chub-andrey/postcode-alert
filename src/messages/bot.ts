@@ -71,11 +71,12 @@ export const text = {
     flood: FloodStatus,
     areas: string[] = [],
     now: { severity: FloodSeverity; areaName: string }[] = [],
+    inside = true,
   ) =>
     [
       b(`✅ Added: ${esc(label)} · ${esc(postcode)}`),
       "",
-      floodLine(flood, areas),
+      floodLine(flood, areas, inside),
       ...rightNow(flood, now),
     ].join("\n"),
   noPostcodes:
@@ -200,13 +201,24 @@ function homeFlood(flood: FloodStatus): string {
 
 export const PREPARE = `• ${link("Get ready for a flood", "https://www.gov.uk/prepare-for-flooding")}`;
 
-function floodLine(flood: FloodStatus, areas: string[]): string {
+export const LONG_TERM_RISK = `• ${link("Check the long-term flood risk", "https://www.gov.uk/check-long-term-flood-risk")} for your street`;
+
+/** inside: the postcode's own point is in the area, not only the ground around it. */
+function floodLine(
+  flood: FloodStatus,
+  areas: string[],
+  inside: boolean,
+): string {
   const named = areas.length > 0 ? ` for ${esc(areas.join("; "))}` : "";
   switch (flood) {
     case "in_warning_area":
-      return `🌊 ${b("Homes here can flood.")} You'll get flood alerts${named}.`;
+      return inside
+        ? `🌊 ${b("Homes here can flood.")} You'll get flood alerts${named}.`
+        : `🌊 ${b("Near a flood warning area.")} Your postcode's spot is just outside it, but homes nearby may be in it. You'll get flood alerts${named}.`;
     case "in_alert_area":
-      return `🌊 ${b("You're in a wide flood alert area.")} Nearby land and roads can flood. You'll get flood alerts${named}.`;
+      return inside
+        ? `🌊 ${b("You're in a wide flood alert area.")} Nearby land and roads can flood. You'll get flood alerts${named}.`
+        : `🌊 ${b("Near a flood alert area.")} Your postcode's spot is just outside it. You'll get flood alerts${named}, in case water reaches nearby land and roads.`;
     case "not_in_area":
       return "🌊 Floods: your area is not in an Environment Agency flood warning area.";
     case "unavailable":

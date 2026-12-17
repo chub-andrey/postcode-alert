@@ -8,9 +8,15 @@ import type pg from "pg";
 import {
   checkFloodRelevance,
   floodAreaNamesNear,
+  floodPointInside,
   shouldAskForHome,
 } from "../flood-relevance.js";
-import { PREPARE, postcodeButton, text } from "../messages/bot.js";
+import {
+  LONG_TERM_RISK,
+  PREPARE,
+  postcodeButton,
+  text,
+} from "../messages/bot.js";
 import { b, quote } from "../messages/html.js";
 import { airCardLine } from "../messages/air.js";
 import { radioLine } from "../messages/radio.js";
@@ -22,7 +28,11 @@ import { statusMessage } from "../messages/status.js";
 import { radioForSubscription } from "../radio/subscription-radio.js";
 import { postcodeStatus } from "../status.js";
 import { checkHomeRisk } from "../home-risk.js";
-import { type MapImage, statusMaps } from "../map/status-maps.js";
+import {
+  floodAreaCardMap,
+  type MapImage,
+  statusMaps,
+} from "../map/status-maps.js";
 import type { TileSource } from "../map/render.js";
 import { airQualityFor } from "../notify/air-quality.js";
 import { activeFloodsFor } from "../notify/flood.js";
@@ -360,14 +370,28 @@ export class BotLogic {
           result.subscription.id,
           this.fetchFn,
         );
-        const areas =
-          flood === "in_warning_area" || flood === "in_alert_area"
-            ? await floodAreaNamesNear(
+        const kind =
+          flood === "in_warning_area"
+            ? "warning"
+            : flood === "in_alert_area"
+              ? "alert"
+              : null;
+        const areas = kind
+          ? await floodAreaNamesNear(this.db, result.subscription.id, kind)
+          : [];
+        const inside = kind
+          ? await floodPointInside(this.db, result.subscription.id, kind)
+          : true;
+        // In or near a flood area: a close-up map shows where its edge is.
+        const map =
+          kind && this.tiles
+            ? await floodAreaCardMap(
                 this.db,
                 result.subscription.id,
-                flood === "in_warning_area" ? "warning" : "alert",
+                kind,
+                this.tiles,
               )
-            : [];
+            : null;
         const { label: saved, postcode } = result.subscription;
         // Only on the edge of a flood area can the home's own spot change anything.
         const askHome = await shouldAskForHome(this.db, result.subscription.id);
@@ -380,6 +404,7 @@ export class BotLogic {
                 flood,
                 areas,
                 await activeFloodsFor(this.db, result.subscription.id),
+                inside,
               ),
               airCardLine(
                 await airQualityFor(
@@ -392,7 +417,7 @@ export class BotLogic {
               worthDoing([
                 // Official flood warnings too, and insurance where homes can flood.
                 ...(flood === "in_warning_area" || flood === "in_alert_area"
-                  ? [FLOOD_SIGN_UP, PREPARE]
+                  ? [FLOOD_SIGN_UP, LONG_TERM_RISK, PREPARE]
                   : []),
                 ...(flood === "in_warning_area" ? [FLOOD_RE] : []),
                 floodHistoryLine(
@@ -420,6 +445,7 @@ export class BotLogic {
                   ],
                 ]
               : HELP_BUTTON,
+            ...(map ? { images: [map] } : {}),
           },
           added: true,
           ...(newUser ? { newUser } : {}),

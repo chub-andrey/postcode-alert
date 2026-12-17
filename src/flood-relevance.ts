@@ -239,6 +239,22 @@ export async function recheckUnknownFloodStatus(
   for (const { id } of unknown.rows) await checkFloodRelevance(db, id, fetchFn);
 }
 
+/** Whether the postcode's (or home's) own point is inside a flood area of this kind. */
+export async function floodPointInside(
+  db: pg.ClientBase,
+  subscriptionId: string,
+  kind: FloodAreaKind,
+): Promise<boolean> {
+  const rows = await db.query<{ inside: boolean }>(
+    `SELECT EXISTS (
+       SELECT 1 FROM flood_areas fa WHERE fa.kind = $2 AND fa.geometry IS NOT NULL
+         AND ST_Covers(fa.geometry, ${FLOOD_POINT})) AS inside
+     FROM subscriptions s WHERE s.id = $1`,
+    [subscriptionId, kind],
+  );
+  return rows.rows[0]?.inside ?? false;
+}
+
 /** Names of the flood areas of this kind within the buffer of a subscription, nearest first. */
 export async function floodAreaNamesNear(
   db: pg.ClientBase,
