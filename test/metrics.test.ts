@@ -148,6 +148,8 @@ describe("weekMetrics", () => {
     expect(m).toMatchObject({
       from: "2026-12-10",
       to: "2026-12-16",
+      days: 7,
+      countingSince: "2026-12-09",
       // Active: has a postcode and has not blocked the bot.
       users: { active: 3, joined: 3, blocked: 1 },
       postcodes: {
@@ -171,10 +173,56 @@ describe("weekMetrics", () => {
   });
 });
 
+describe("before a whole week is counted", () => {
+  it("leaves out the days before counting began, and its first partial day", async () => {
+    await polls("ea_flood", "2026-12-17", 100);
+    const first = await weekMetrics(db, NOW);
+    expect(first).toMatchObject({ days: 0, countingSince: "2026-12-17" });
+    const text = metricsMessage(first);
+    expect(text).toContain("Counting started Thu 17 Dec.");
+    expect(text).not.toMatch(/⚠️|Bot running|polls worked/);
+
+    await polls("ea_flood", "2026-12-18", 288);
+    await polls("ea_flood", "2026-12-19", 144);
+    const saturday = new Date("2026-12-20T10:00:00Z");
+    const two = await weekMetrics(db, saturday);
+    expect(two).toMatchObject({
+      from: "2026-12-18",
+      to: "2026-12-19",
+      days: 2,
+      rounds: { made: 432, expected: 576 },
+    });
+    expect(metricsMessage(two)).toContain(
+      "📊 Fri 18 Dec – Sat 19 Dec (2 days: counting started Thu 17 Dec)",
+    );
+  });
+
+  it("tells a stopped bot from a broken feed", () => {
+    const off = metricsMessage({
+      from: "2026-12-10",
+      to: "2026-12-16",
+      days: 7,
+      countingSince: "2026-12-01",
+      users: { active: 1, joined: 0, blocked: 0 },
+      postcodes: { total: 1, byCountry: [{ country: "England", count: 1 }] },
+      sent: [],
+      feeds: [{ name: "UK Power Networks", ok: 0, failed: 0 }],
+      rounds: { made: 0, expected: 2016 },
+    });
+    expect(off).toContain(
+      "🤖 Bot running: not at all in these days, so nothing was checked.",
+    );
+    expect(off).not.toContain("⚠️");
+    expect(off).not.toContain("Other 0 feeds");
+  });
+});
+
 describe("metricsMessage", () => {
   const base: Metrics = {
     from: "2026-12-10",
     to: "2026-12-16",
+    days: 7,
+    countingSince: "2026-11-30",
     users: { active: 5, joined: 2, blocked: 1 },
     postcodes: {
       total: 7,
@@ -197,18 +245,27 @@ describe("metricsMessage", () => {
     rounds: { made: 2000, expected: 2016 },
   };
 
+  it("never says 'Other 0 feeds'", () => {
+    expect(
+      metricsMessage({
+        ...base,
+        feeds: [{ name: "UK Power Networks", ok: 10, failed: 1 }],
+      }),
+    ).not.toMatch(/Other 0|All 0/);
+  });
+
   it("gives the numbers, and names only the feeds that had trouble", () => {
     expect(metricsMessage(base)).toBe(
       [
-        "📊 Week Thu 10 Dec – Wed 16 Dec",
+        "📊 Thu 10 Dec – Wed 16 Dec",
         "",
-        "👥 People: 5 receiving alerts, 2 joined this week, 1 blocked the bot in all.",
+        "👥 People: 5 receiving alerts, 2 joined in these days, 1 blocked the bot in all.",
         "📍 Postcodes: 7 (England 6, Wales 1).",
         "✉️ Messages sent: 8: floods 5, power cuts 3. By channel: telegram 7, whatsapp 1.",
         "",
-        "🤖 Bot running: about 99.2% of the week (2000 of 2016 rounds).",
+        "🤖 Bot running: about 99.2% of the time (2000 of 2016 rounds), off for about 1 h (the bot stopped, or the computer slept). Feeds are judged only while it ran.",
         "⚠️ UK Power Networks: 98.7% of polls worked (26 of 2016 failed).",
-        "⚠️ Northern Powergrid: not polled at all.",
+        "⚠️ Northern Powergrid: not polled, though the bot ran.",
         "✅ Other 2 feeds: every poll worked.",
       ].join("\n"),
     );
@@ -222,7 +279,7 @@ describe("metricsMessage", () => {
       rounds: { made: 2100, expected: 2016 },
     });
     expect(quiet).toContain("✉️ Messages sent: 0.");
-    expect(quiet).toContain("about 100% of the week (2016 of 2016 rounds)");
+    expect(quiet).toContain("about 100% of the time (2016 of 2016 rounds).");
     expect(quiet).toContain("✅ All 1 feeds: every poll worked.");
   });
 });
@@ -234,11 +291,15 @@ describe("weeklyMetricsReport", () => {
       got.push(text);
     };
     expect(await weeklyMetricsReport(db, send, NOW)).toBe("sent");
-    expect(got[0]).toMatch(/^📊 Week Thu 10 Dec – Wed 16 Dec/);
+    // Nothing counted yet: no numbers, and no outage either.
+    expect(got[0]).toContain("Counting has not started yet");
+    await polls("ea_flood", "2026-12-17", 100);
     const later = (days: number) => new Date(NOW.getTime() + days * 86_400_000);
     expect(await weeklyMetricsReport(db, send, later(6))).toBe("not_due");
     expect(await weeklyMetricsReport(db, send, later(7))).toBe("sent");
-    expect(got[1]).toMatch(/^📊 Week Thu 17 Dec – Wed 23 Dec/);
+    expect(got[1]).toMatch(
+      /^📊 Fri 18 Dec – Wed 23 Dec \(6 days: counting started Thu 17 Dec\)/,
+    );
   });
 
   it("tries again next round when the message did not go", async () => {

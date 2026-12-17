@@ -94,7 +94,7 @@ With `MAINTAINER_TELEGRAM_CHAT_ID` set in `.env` (your own chat id with the bot)
 
 ### Weekly numbers
 
-Once a week (the first time when the bot starts) the maintainer gets the numbers for the last 7 whole days: people receiving alerts, how many joined and how many blocked the bot, postcodes by country, messages sent by kind and channel, how much of the week the bot was running, and any feed whose polls failed. `/stats` sends the same in the maintainer's chat; it is not in the command menu and shows `/help` to anyone else. The counts (`sent_messages`, `feed_poll_days`) hold no link to a person: a message is stored only as its kind, channel and time.
+Once a week (the first time when the bot starts) the maintainer gets the numbers for the last 7 whole days: people receiving alerts, how many joined and how many blocked the bot, postcodes by country, messages sent by kind and channel, how much of the week the bot was running, and any feed whose polls failed. Days before counting began are left out (the first report only says counting has started), and time the bot was off (the computer asleep) is shown as downtime, not as broken feeds. `/stats` sends the same in the maintainer's chat; it is not in the command menu and shows `/help` to anyone else. The counts (`sent_messages`, `feed_poll_days`) hold no link to a person: a message is stored only as its kind, channel and time.
 
 Other checks: `npm run lint`, `npm run typecheck`, `npm run format:check`. Stop the database with `npm run db:down`.
 

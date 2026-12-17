@@ -102,6 +102,26 @@ function percent(part: number, whole: number): string {
 
 /** The weekly numbers for the maintainer (and /stats). */
 export function metricsMessage(m: Metrics): string {
+  const people = [
+    `👥 People: ${m.users.active} receiving alerts, ${m.users.joined} joined in these days, ${m.users.blocked} blocked the bot in all.`,
+    `📍 Postcodes: ${m.postcodes.total}` +
+      (m.postcodes.total > 0
+        ? ` (${m.postcodes.byCountry.map((c) => `${c.country} ${c.count}`).join(", ")}).`
+        : "."),
+  ];
+  if (m.days === 0) {
+    return [
+      "📊 Weekly numbers",
+      "",
+      m.countingSince
+        ? `Counting started ${dayName(m.countingSince)}. Messages, uptime and feeds are counted from the next whole day, so the first numbers come in the next report.`
+        : "Counting has not started yet: no feed has been polled.",
+      "",
+      `👥 People: ${m.users.active} receiving alerts, ${m.users.blocked} blocked the bot in all.`,
+      people[1]!,
+    ].join("\n");
+  }
+
   const sentTotal = m.sent.reduce((n, r) => n + r.count, 0);
   const byKind = new Map<string, number>();
   const byChannel = new Map<string, number>();
@@ -115,31 +135,51 @@ export function metricsMessage(m: Metrics): string {
   const list = (map: Map<string, number>) =>
     [...map].map(([k, n]) => `${k} ${n}`).join(", ");
 
+  const running = Math.min(m.rounds.made, m.rounds.expected);
+  const offHours = Math.round(((m.rounds.expected - running) * 5) / 60);
+  const bot =
+    running === 0
+      ? "🤖 Bot running: not at all in these days, so nothing was checked."
+      : `🤖 Bot running: about ${percent(running, m.rounds.expected)} of the time (${running} of ${m.rounds.expected} rounds)` +
+        (offHours >= 1
+          ? `, off for about ${offHours} h (the bot stopped, or the computer slept). Feeds are judged only while it ran.`
+          : ".");
+
+  // Feeds count only while the bot ran: a stopped bot is not a broken feed.
   const troubled = m.feeds.filter((f) => f.failed > 0 || f.ok === 0);
   const fine = m.feeds.length - troubled.length;
-  const running = Math.min(m.rounds.made, m.rounds.expected);
+  const feeds =
+    running === 0
+      ? []
+      : [
+          ...troubled.map((f) =>
+            f.ok + f.failed === 0
+              ? `⚠️ ${f.name}: not polled, though the bot ran.`
+              : `⚠️ ${f.name}: ${percent(f.ok, f.ok + f.failed)} of polls worked (${f.failed} of ${f.ok + f.failed} failed).`,
+          ),
+          ...(fine === 0
+            ? []
+            : [
+                troubled.length === 0
+                  ? `✅ All ${fine} feeds: every poll worked.`
+                  : `✅ Other ${fine} feeds: every poll worked.`,
+              ]),
+        ];
 
+  const partial =
+    m.days < 7 && m.countingSince
+      ? ` (${m.days} days: counting started ${dayName(m.countingSince)})`
+      : "";
   return [
-    `📊 Week ${dayName(m.from)} – ${dayName(m.to)}`,
+    `📊 ${dayName(m.from)} – ${dayName(m.to)}${partial}`,
     "",
-    `👥 People: ${m.users.active} receiving alerts, ${m.users.joined} joined this week, ${m.users.blocked} blocked the bot in all.`,
-    `📍 Postcodes: ${m.postcodes.total}` +
-      (m.postcodes.total > 0
-        ? ` (${m.postcodes.byCountry.map((c) => `${c.country} ${c.count}`).join(", ")}).`
-        : "."),
+    ...people,
     `✉️ Messages sent: ${sentTotal}` +
       (sentTotal > 0
         ? `: ${list(byKind)}. By channel: ${list(byChannel)}.`
         : "."),
     "",
-    `🤖 Bot running: about ${percent(running, m.rounds.expected)} of the week (${running} of ${m.rounds.expected} rounds).`,
-    ...troubled.map((f) =>
-      f.ok + f.failed === 0
-        ? `⚠️ ${f.name}: not polled at all.`
-        : `⚠️ ${f.name}: ${percent(f.ok, f.ok + f.failed)} of polls worked (${f.failed} of ${f.ok + f.failed} failed).`,
-    ),
-    troubled.length === 0
-      ? `✅ All ${fine} feeds: every poll worked.`
-      : `✅ Other ${fine} feeds: every poll worked.`,
+    bot,
+    ...feeds,
   ].join("\n");
 }
