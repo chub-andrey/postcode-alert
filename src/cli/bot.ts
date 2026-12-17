@@ -18,6 +18,8 @@ import {
 import { SOURCE as WEATHER_SOURCE } from "../ingest/met-office-warnings.js";
 import { notifyWeather } from "../notify/weather.js";
 import { notifyEmergencyAlerts } from "../notify/emergency.js";
+import { notifyHealthAlerts } from "../notify/health-alerts.js";
+import { pollHealthAlerts } from "../ingest/poll-ukhsa.js";
 import { pollGovAlerts } from "../ingest/poll-gov-alerts.js";
 import { notifyCheckIns } from "../notify/checkin.js";
 import { FEEDS } from "../feeds.js";
@@ -49,6 +51,9 @@ import { notifyPowerCuts } from "../notify/power.js";
 const INTERVAL_MS = 5 * 60 * 1000;
 const AIR_INTERVAL_MS = 60 * 60 * 1000;
 let lastAirFetch = 0;
+let lastHealthFetch = 0;
+/** UKHSA cold and heat alerts are issued once or twice a day. */
+const HEALTH_INTERVAL_MS = 15 * 60 * 1000;
 
 const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
 const metOfficeKey = process.env.METOFFICE_NSWWS_API_KEY?.trim();
@@ -166,6 +171,7 @@ async function sendDue(): Promise<void> {
       ["Air quality messages", notifyAirQuality],
       ["Power cut messages", notifyPowerCuts],
       ["Weather messages", notifyWeather],
+      ["Cold and heat alerts", notifyHealthAlerts],
       ["Monthly check-ins", notifyCheckIns],
     ] as const) {
       // One kind of alert failing must not stop the others.
@@ -252,6 +258,17 @@ async function round(): Promise<void> {
       await fillMissingPlaces(c);
       await recheckHomeRisks(c);
     });
+    if (Date.now() - lastHealthFetch >= HEALTH_INTERVAL_MS) {
+      lastHealthFetch = Date.now();
+      for (const kind of ["cold", "heat"] as const) {
+        const health = await pollHealthAlerts(client, kind);
+        console.log(
+          health.ok
+            ? `${clock()}  UKHSA ${kind} alerts: OK, ${health.changes.filter((c) => c.kind !== "ended").length} in force`
+            : `${clock()}  UKHSA ${kind} alerts: FAILED (${health.error})`,
+        );
+      }
+    }
     // The forecast is issued once a day: once an hour is plenty.
     if (Date.now() - lastAirFetch >= AIR_INTERVAL_MS) {
       lastAirFetch = Date.now();
