@@ -1,5 +1,6 @@
 import { SOURCE as AQ_SOURCE } from "./ingest/defra-air-quality.js";
 import { SOURCE as FLOOD_SOURCE } from "./ingest/ea-flood.js";
+import { SOURCE as GOV_ALERTS_SOURCE } from "./ingest/gov-alerts.js";
 import { SOURCE as WEATHER_SOURCE } from "./ingest/met-office-warnings.js";
 import { POWER_OPERATORS } from "./power-operators.js";
 import { SOURCE as POSTCODES_SOURCE } from "./postcodes-io.js";
@@ -17,6 +18,11 @@ export const FEEDS: Feed[] = [
   {
     source: FLOOD_SOURCE,
     name: "Environment Agency flood warnings",
+    staleMs: 20 * 60_000,
+  },
+  {
+    source: GOV_ALERTS_SOURCE,
+    name: "GOV.UK Emergency Alerts",
     staleMs: 20 * 60_000,
   },
   ...POWER_OPERATORS.map((o) => ({

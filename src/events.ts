@@ -1,6 +1,7 @@
 // The shape every ingest adapter produces, whatever the source. Stored in `events`.
 
-export type EventType = "flood" | "power_cut" | "weather" | "air_quality";
+export type EventType =
+  "flood" | "power_cut" | "weather" | "air_quality" | "emergency_alert";
 
 export interface NormalisedEvent {
   source: string;

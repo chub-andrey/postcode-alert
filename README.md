@@ -8,6 +8,7 @@ Add the postcodes you care about (home, parents, work) and get only the alerts t
 
 ## What it will do
 
+- Emergency Alerts: the government's alerts to phones, from the [GOV.UK feed](https://www.gov.uk/alerts/feed.atom), forwarded to every postcode in the area named (nation, council, county or EA flood area), through quiet hours. Tests of the service are not forwarded.
 - Flood alerts and warnings from the Environment Agency
 - Met Office severe weather warnings
 - Unplanned and planned power cuts from network operators
