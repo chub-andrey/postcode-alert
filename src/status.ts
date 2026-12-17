@@ -11,6 +11,7 @@ import { SOURCE as NGED_SOURCE } from "./ingest/nged-power-cuts.js";
 import { staleMs } from "./feeds.js";
 import { type FloodHistory, floodHistoryFor } from "./history/flood-history.js";
 import { networkOperatorFor } from "./network-areas.js";
+import { type HomeRisk, homeRiskFor } from "./home-risk.js";
 import { OTHER_OPERATORS, POWER_OPERATORS } from "./power-operators.js";
 import type { RadioTip } from "./radio/radio.js";
 import { radioForSubscription } from "./radio/subscription-radio.js";
@@ -64,6 +65,8 @@ export interface PostcodeStatus {
     status: FloodStatus;
     active: ActiveFlood[];
     history?: FloodHistory | null;
+    /** What the official maps say about the home's spot, if one is set and checked. */
+    home?: HomeRisk | null;
   };
   /**
    * feed: the operator that serves this postcode and whether its feed works now; null
@@ -199,6 +202,7 @@ export async function postcodeStatus(
       status: s.flood_status,
       active: await activeFloodsFor(db, subscriptionId),
       history: await floodHistoryFor(db, subscriptionId, s.flood_status),
+      home: await homeRiskFor(db, subscriptionId),
     },
     power: {
       feed: operator ? { name: operator.name, ok: ok(operator.source) } : null,

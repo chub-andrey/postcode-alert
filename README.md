@@ -20,7 +20,7 @@ Add the postcodes you care about (home, parents, work) and get only the alerts t
 - Alerts are rare, relevant and actionable. Noise is a bug.
 - Only the postcodes you added, nothing else.
 - Minimal personal data, and you can delete it at any time.
-- Your home's exact spot is asked for only when it changes anything: when a postcode is on the edge of a flood area (some of its homes in the area, some not). It is optional, kept as a single point, and deleted with the postcode. Once set, flood alerts go by that spot instead of the whole postcode.
+- Your home's exact spot is asked for only when it changes anything: when a postcode is on the edge of a flood area (some of its homes in the area, some not). It is optional, kept as a single point, and deleted with the postcode. Once set, flood alerts go by that spot instead of the whole postcode. The bot then also says what the Environment Agency's long-term flood risk map gives for that spot, and how its ground height (LIDAR) compares with the nearest edge of the flood area: a guide, never a promise that a home is safe.
 
 ## Development
 

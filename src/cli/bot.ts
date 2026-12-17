@@ -20,6 +20,7 @@ import { notifyWeather } from "../notify/weather.js";
 import { notifyCheckIns } from "../notify/checkin.js";
 import { FEEDS } from "../feeds.js";
 import { osmTiles } from "../map/render.js";
+import { recheckHomeRisks } from "../home-risk.js";
 import { refreshRiverLevels } from "../river-levels.js";
 import { checkFeeds, type MaintainerSend } from "../maintainer/feed-alerts.js";
 import {
@@ -238,6 +239,7 @@ async function round(): Promise<void> {
       );
       await recheckUnknownFloodStatus(c);
       await fillMissingPlaces(c);
+      await recheckHomeRisks(c);
     });
     // The forecast is issued once a day: once an hour is plenty.
     if (Date.now() - lastAirFetch >= AIR_INTERVAL_MS) {

@@ -3,6 +3,7 @@
 import type { PostcodeStatus } from "../status.js";
 import { floodSeverityName } from "./flood.js";
 import { floodHistoryLine } from "./history.js";
+import { homeRiskText } from "./bot.js";
 import { when } from "./power.js";
 import { radioLine } from "./radio.js";
 import { WARNINGS_URL } from "./weather.js";
@@ -24,6 +25,7 @@ export function statusMessage(s: PostcodeStatus, now: Date): string {
     [
       `🌊 Floods: ${floods(s.floods)}`,
       ...(s.floods.history ? [floodHistoryLine(s.floods.history)!] : []),
+      ...(s.floods.home ? [homeRiskText(s.floods.home)] : []),
       updated(f.floodsCheckedAt, "", f.nextCheckAt, now),
     ],
     [
