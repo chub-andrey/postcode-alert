@@ -105,6 +105,11 @@ function dayName(day: string): string {
   });
 }
 
+/** "1 postcode", "2 postcodes": the number in bold. */
+function counted(n: number, one: string, many = `${one}s`): string {
+  return `${b(String(n))} ${n === 1 ? one : many}`;
+}
+
 function percent(part: number, whole: number): string {
   if (whole === 0) return "0%";
   const p = (100 * part) / whole;
@@ -135,7 +140,7 @@ function activityLine(a: Metrics["activity"]): string {
 export function metricsMessage(m: Metrics): string {
   const people = [
     `👥 ${b(String(m.users.active))} receiving alerts · ${b(`+${m.users.joined}`)} joined · ${m.users.blocked} blocked in all`,
-    `📍 ${b(String(m.postcodes.total))} postcodes` +
+    `📍 ${counted(m.postcodes.total, "postcode")}` +
       (m.postcodes.total > 0
         ? `: ${m.postcodes.byCountry.map((c) => `${esc(c.country)} ${c.count}`).join(", ")}`
         : ""),
@@ -205,14 +210,14 @@ export function metricsMessage(m: Metrics): string {
 
   const partial =
     m.days < 7 && m.countingSince
-      ? ` (${m.days} days: counting started ${dayName(m.countingSince)})`
+      ? ` (${m.days} ${m.days === 1 ? "day" : "days"}: counting started ${dayName(m.countingSince)})`
       : "";
   return [
     b(`📊 Week of ${dayName(m.from)} – ${dayName(m.to)}${partial}`),
     "",
     ...people,
     activityLine(m.activity),
-    `✉️ ${b(String(sentTotal))} messages` +
+    `✉️ ${counted(sentTotal, "message")}` +
       (sentTotal > 0
         ? `: ${list(byKind)}` +
           // By channel only once there is more than one.

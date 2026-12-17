@@ -86,10 +86,9 @@ function itemText(item: PowerItem, to: PowerRecipient, now: Date): string {
   const postcode = esc(to.postcode);
   switch (item.kind) {
     case "new": {
-      const homes =
-        item.homesOff !== null
-          ? ` · ${item.homesOff} ${item.homesOff === 1 ? "home" : "homes"} off`
-          : "";
+      const homes = item.homesOff
+        ? ` · ${item.homesOff} ${item.homesOff === 1 ? "home" : "homes"} off`
+        : "";
       if (item.planned) {
         const window =
           item.since && item.plannedEnd
