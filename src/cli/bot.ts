@@ -19,6 +19,7 @@ import { SOURCE as WEATHER_SOURCE } from "../ingest/met-office-warnings.js";
 import { notifyWeather } from "../notify/weather.js";
 import { notifyCheckIns } from "../notify/checkin.js";
 import { FEEDS } from "../feeds.js";
+import { osmTiles } from "../map/render.js";
 import { refreshRiverLevels } from "../river-levels.js";
 import { checkFeeds, type MaintainerSend } from "../maintainer/feed-alerts.js";
 import {
@@ -141,6 +142,8 @@ process.on("unhandledRejection", (err) => {
 /** Feeds this bot polls: without a key, Met Office warnings are not, and nothing waits on them. */
 const notifyOptions = {
   channels,
+  // OSM tiles for flood maps; cached in memory for the life of the bot.
+  tiles: osmTiles(),
   feeds: FEEDS.map((f) => f.source).filter(
     (source) => metOfficeKey || source !== "met_office",
   ),

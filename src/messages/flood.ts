@@ -107,9 +107,9 @@ export function floodMessage(to: Recipient, items: FloodItem[]): string {
  * a Severe Flood Warning); "After a flood" when a Flood Warning or Severe Flood Warning is
  * removed. Otherwise, while a warning is in force, the GOV.UK link alone.
  */
-function advice(items: FloodItem[]): string[] {
-  const blocks: string[] = [];
-  const fresh = items
+/** The most serious item that is new or raised (a severe warning always): it gets the advice and the map. */
+export function freshestItem(items: FloodItem[]): FloodItem | undefined {
+  return items
     .filter(
       (i) =>
         !i.ended &&
@@ -118,6 +118,22 @@ function advice(items: FloodItem[]): string[] {
           RANK[i.severity] > RANK[i.previousSeverity]),
     )
     .sort((a, b) => RANK[b.severity] - RANK[a.severity])[0];
+}
+
+/** The caption of the map sent after a new or raised flood alert. */
+export function floodMapCaption(
+  item: FloodItem,
+  place: { label: string; postcode: string; home: boolean },
+): string {
+  const pin = place.home
+    ? `your home (${place.label})`
+    : `${place.label} — ${place.postcode}`;
+  return `🗺 ${NAMES[item.severity]} area: ${item.areaName} (shaded). 📍 ${pin}.`;
+}
+
+function advice(items: FloodItem[]): string[] {
+  const blocks: string[] = [];
+  const fresh = freshestItem(items);
   if (fresh) blocks.push(FLOOD_ADVICE[fresh.severity]);
   else if (items.some((i) => !i.ended))
     blocks.push(`ℹ️ What to do in a flood: ${HELP_URL}`);

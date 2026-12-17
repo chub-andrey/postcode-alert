@@ -1,4 +1,4 @@
-import { type Api, GrammyError, InlineKeyboard } from "grammy";
+import { type Api, GrammyError, InlineKeyboard, InputFile } from "grammy";
 import { type Channel, RecipientGoneError } from "./channel.js";
 
 /** Telegram's limit for one message. Our texts are far shorter; this guards against surprises. */
@@ -44,6 +44,20 @@ export function telegramChannel(api: Api): Channel {
             });
           throw err;
         }
+      }
+    },
+    async sendImage(chatId, png, caption) {
+      // A Buffer, not a stream: safe to send again if the upload is retried.
+      try {
+        await api.sendPhoto(chatId, new InputFile(png, "map.png"), {
+          caption: caption.slice(0, 1024),
+        });
+      } catch (err) {
+        if (isGone(err))
+          throw new RecipientGoneError(`Telegram chat ${chatId} is gone`, {
+            cause: err,
+          });
+        throw err;
       }
     },
   };
