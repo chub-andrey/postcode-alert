@@ -12,7 +12,9 @@ export function feedDownMessage(
   error: string | null,
   now: Date,
 ): string {
-  const worked = `last worked ${lastSuccess ? when(lastSuccess, now) : "never"}`;
+  const worked = lastSuccess
+    ? `last worked ${when(lastSuccess, now)}`
+    : "no success since the bot started";
   return [
     b(
       failures > 0

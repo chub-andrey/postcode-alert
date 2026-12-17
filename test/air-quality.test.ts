@@ -114,7 +114,6 @@ describe("notifyAirQuality", () => {
         text: [
           "<b>💨 High air pollution: Home</b>",
           "SO18 2NL · today 4/10 (Moderate), tomorrow 7/10 (High)",
-          "Try to cut your exposure, especially if you have symptoms.",
           "",
           "<blockquote><b>What to do</b>",
           "• Try to cut your exposure to air pollution, especially if you have symptoms",

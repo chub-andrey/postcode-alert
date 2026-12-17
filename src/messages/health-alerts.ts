@@ -44,6 +44,12 @@ const LEVEL_LINE: Record<HealthAlertLevel, string> = {
   red: "🔴 Red: a significant risk to life, even for healthy people.",
 };
 
+/** "Health effects are likely across the whole population, …" */
+function meaning(level: HealthAlertLevel): string {
+  const words = LEVEL_LINE[level].replace(/^\S+ \w+: /, "");
+  return words[0]!.toUpperCase() + words.slice(1);
+}
+
 const COLD_ADVICE = {
   points: [
     "Heat the rooms you use most, like your living room and bedroom, to at least 18°C if you can",
@@ -117,7 +123,8 @@ export function healthAlertMessage(
   return [
     b(heading),
     `${region} · ${postcodes} · from ${when(item.validFrom, now)} to ${when(item.validTo, now)}`,
-    advise ? `${advice.points[0]}.` : LEVEL_LINE[item.level],
+    // What the level means, without the colour already in the headline.
+    meaning(item.level),
     "",
     // UKHSA's text in full, in a quote: their words, not ours.
     quote(
@@ -126,7 +133,6 @@ export function healthAlertMessage(
         .filter((l) => l.trim())
         .map(esc),
     ),
-    ...(advise ? [LEVEL_LINE[item.level]] : []),
     ...(advise
       ? [
           "",

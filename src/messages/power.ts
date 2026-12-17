@@ -130,7 +130,7 @@ function itemText(item: PowerItem, to: PowerRecipient, now: Date): string {
       return [
         b(`✅ Power should be back: ${label}`),
         postcode,
-        `${item.planned ? "The planned power cut" : "The power cut"} no longer lists your postcode. If you still have no power, call 105.`,
+        `${item.planned ? "The planned power cut" : "The power cut"} no longer lists your postcode. If you still have no power, call ${b("105")}.`,
       ].join("\n");
   }
 }
