@@ -7,9 +7,12 @@ import type { MessageKind } from "./notify/send.js";
 // channel, and how well each feed worked. Counted over whole UK days.
 
 export interface Metrics {
-  /** First and last UK day counted (YYYY-MM-DD). */
+  /** First and last UK day counted (YYYY-MM-DD); days is 0 when none is yet. */
   from: string;
   to: string;
+  days: number;
+  /** The UK day counting began (its first, partial day is never counted), if it has. */
+  countingSince: string | null;
   users: { active: number; joined: number; blocked: number };
   postcodes: { total: number; byCountry: { country: string; count: number }[] };
   sent: { kind: MessageKind; channel: string; count: number }[];
@@ -39,7 +42,18 @@ export async function weekMetrics(
   now: Date = new Date(),
 ): Promise<Metrics> {
   const to = addDays(ukDate(now), -1);
-  const from = addDays(to, -6);
+  const since = await db.query<{ day: string | null }>(
+    "SELECT min(day)::text AS day FROM feed_poll_days",
+  );
+  const countingSince = since.rows[0]?.day ?? null;
+  // Days before counting began are unknown, not an outage: leave them out.
+  const firstWhole = countingSince ? addDays(countingSince, 1) : addDays(to, 1);
+  const weekStart = addDays(to, -6);
+  const from = firstWhole > weekStart ? firstWhole : weekStart;
+  const days =
+    from > to
+      ? 0
+      : Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
 
   const users = await db.query<{
     active: string;
@@ -86,6 +100,8 @@ export async function weekMetrics(
   return {
     from,
     to,
+    days,
+    countingSince,
     users: {
       active: Number(u.active),
       joined: Number(u.joined),
@@ -100,6 +116,6 @@ export async function weekMetrics(
     },
     sent: sent.rows.map((r) => ({ ...r, count: Number(r.count) })),
     feeds: FEEDS.map((f) => ({ name: f.name, ...pollsOf(f.source) })),
-    rounds: { made: flood.ok + flood.failed, expected: 7 * ROUNDS_PER_DAY },
+    rounds: { made: flood.ok + flood.failed, expected: days * ROUNDS_PER_DAY },
   };
 }
