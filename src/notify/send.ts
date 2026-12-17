@@ -47,14 +47,17 @@ export async function sendTo(
   }
   try {
     await channel.send(to.channel_user_id, text, buttons);
-    await db.query(
-      "UPDATE users SET last_pushed_at = now() WHERE channel = $1 AND channel_user_id = $2",
+    const user = await db.query<{ is_maintainer: boolean }>(
+      `UPDATE users SET last_pushed_at = now() WHERE channel = $1 AND channel_user_id = $2
+       RETURNING is_maintainer`,
       [to.channel, to.channel_user_id],
     );
-    await db.query(
-      "INSERT INTO sent_messages (kind, channel) VALUES ($1, $2)",
-      [kind, to.channel],
-    );
+    // The maintainer's own alerts are tests, not use: left out of the numbers.
+    if (!user.rows[0]?.is_maintainer)
+      await db.query(
+        "INSERT INTO sent_messages (kind, channel) VALUES ($1, $2)",
+        [kind, to.channel],
+      );
     return "sent";
   } catch (err) {
     if (err instanceof RecipientGoneError) {

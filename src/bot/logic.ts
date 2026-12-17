@@ -1,3 +1,9 @@
+import {
+  isFirstPostcode,
+  peopleCount,
+  recordActivity,
+  type UserAction,
+} from "../activity.js";
 import type pg from "pg";
 import {
   checkFloodRelevance,
@@ -83,6 +89,22 @@ interface Deps {
   fetchFn?: Fetch;
   /** Map tiles for /status maps; without them, /status is text only. */
   tiles?: TileSource;
+  /** The maintainer's chat: never announced as a new user. */
+  maintainerChat?: string;
+}
+
+/** A new person added their first postcode: what the maintainer is told (nothing personal). */
+export interface NewUser {
+  country: string | null;
+  /** People receiving alerts now, not counting the maintainer. */
+  people: number;
+}
+
+/** What a text message did. */
+export interface TextResult {
+  reply: Reply;
+  added: boolean;
+  newUser?: NewUser;
 }
 
 const CHANNEL = "telegram";
@@ -95,6 +117,7 @@ export class BotLogic {
   private readonly fetchFn: Fetch;
   private readonly now: () => Date;
   private readonly tiles: TileSource | undefined;
+  private readonly maintainerChat: string | undefined;
 
   constructor(
     private readonly db: pg.ClientBase,
@@ -106,6 +129,7 @@ export class BotLogic {
     this.lookup = deps.lookup ?? ((input) => lookupPostcode(input));
     this.fetchFn = deps.fetchFn ?? fetch;
     this.tiles = deps.tiles;
+    this.maintainerChat = deps.maintainerChat;
   }
 
   async start(chatId: string): Promise<Reply> {
@@ -238,10 +262,7 @@ export class BotLogic {
   }
 
   /** Any plain text: a label if we asked for one, otherwise a postcode. */
-  async text(
-    chatId: string,
-    message: string,
-  ): Promise<{ reply: Reply; added: boolean }> {
+  async text(chatId: string, message: string): Promise<TextResult> {
     if (this.pendingHomes.has(chatId))
       return { reply: { text: text.homeWaiting }, added: false };
     const found = this.pending.get(chatId);
@@ -288,7 +309,7 @@ export class BotLogic {
     chatId: string,
     found: Extract<PostcodeLookup, { status: "found" }>,
     label: string,
-  ): Promise<{ reply: Reply; added: boolean }> {
+  ): Promise<TextResult> {
     const user = await findOrCreateUser(this.db, CHANNEL, chatId);
     // The postcode was looked up already; reuse that answer.
     const result = await addSubscription(
@@ -317,6 +338,15 @@ export class BotLogic {
         return { reply: { text: text.limitReached }, added: false };
       case "added": {
         this.pending.delete(chatId);
+        await this.active(chatId, user.id, "postcode_added");
+        const newUser =
+          chatId !== this.maintainerChat &&
+          (await isFirstPostcode(this.db, user.id, this.now()))
+            ? {
+                country: found.country,
+                people: await peopleCount(this.db),
+              }
+            : undefined;
         const flood = await checkFloodRelevance(
           this.db,
           result.subscription.id,
@@ -384,6 +414,7 @@ export class BotLogic {
               : HELP_BUTTON,
           },
           added: true,
+          ...(newUser ? { newUser } : {}),
         };
       }
       default:
@@ -422,6 +453,8 @@ export class BotLogic {
   async status(chatId: string): Promise<Reply> {
     const subs = await this.subscriptionsOf(chatId);
     if (subs.length === 0) return { text: text.noPostcodes };
+    const userId = await this.userId(chatId);
+    if (userId) await this.active(chatId, userId, "status");
     if (subs.length === 1)
       return {
         text: await this.statusText(chatId, subs[0]!.id),
@@ -474,6 +507,7 @@ export class BotLogic {
     const st = /^st:(\d+)$/.exec(data);
     if (st) {
       const own = await this.ownSubscription(chatId, st[1]!);
+      if (userId) await this.active(chatId, userId, "status");
       return {
         edit: await this.statusText(chatId, st[1]!),
         ...(own ? { images: await this.statusMaps(own.id) } : {}),
@@ -490,6 +524,7 @@ export class BotLogic {
         [rm[1], userId],
       );
       const row = deleted.rows[0];
+      if (row) await this.active(chatId, userId, "postcode_removed");
       return row
         ? {
             edit: text.removed(row.label, row.postcode),
@@ -528,6 +563,16 @@ export class BotLogic {
         subscriptionsChanged: false,
       };
     return none;
+  }
+
+  /** Notes that someone used the bot; the maintainer's own chat is never counted. */
+  private async active(
+    chatId: string,
+    userId: string,
+    action: UserAction,
+  ): Promise<void> {
+    if (chatId === this.maintainerChat) return;
+    await recordActivity(this.db, userId, action, this.now());
   }
 
   private async userId(chatId: string): Promise<string | null> {

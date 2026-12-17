@@ -1,6 +1,7 @@
 import type pg from "pg";
 import { FEEDS } from "./feeds.js";
 import { SOURCE as FLOOD_SOURCE } from "./ingest/ea-flood.js";
+import type { UserAction } from "./activity.js";
 import type { MessageKind } from "./notify/send.js";
 
 // The numbers SPEC section 7 asks for: users, postcodes, messages sent by kind and
@@ -13,7 +14,13 @@ export interface Metrics {
   days: number;
   /** The UK day counting began (its first, partial day is never counted), if it has. */
   countingSince: string | null;
+  /** Never counting the maintainer's own chat. */
   users: { active: number; joined: number; blocked: number };
+  /** People who used the bot themselves (opened /status, added or removed a postcode). */
+  activity: {
+    people: number;
+    actions: { action: UserAction; count: number }[];
+  };
   postcodes: { total: number; byCountry: { country: string; count: number }[] };
   sent: { kind: MessageKind; channel: string; count: number }[];
   feeds: { name: string; ok: number; failed: number }[];
@@ -66,13 +73,25 @@ export async function weekMetrics(
        count(*) FILTER (WHERE (created_at AT TIME ZONE 'Europe/London')::date
          BETWEEN $1 AND $2) AS joined,
        count(*) FILTER (WHERE blocked_at IS NOT NULL) AS blocked
-     FROM users u`,
+     FROM users u WHERE NOT u.is_maintainer`,
+    [from, to],
+  );
+  // A person's row keeps only their latest activity: anyone active since the week began.
+  const activePeople = await db.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM users
+     WHERE NOT is_maintainer AND (last_active_at AT TIME ZONE 'Europe/London')::date >= $1`,
+    [from],
+  );
+  const actions = await db.query<{ action: UserAction; count: number }>(
+    `SELECT action, count(*)::int AS count FROM user_actions
+     WHERE (at AT TIME ZONE 'Europe/London')::date BETWEEN $1 AND $2
+     GROUP BY 1 ORDER BY 2 DESC, 1`,
     [from, to],
   );
   const postcodes = await db.query<{ country: string; count: string }>(
     `SELECT coalesce(s.country, 'Unknown') AS country, count(*) AS count
      FROM subscriptions s JOIN users u ON u.id = s.user_id
-     WHERE u.blocked_at IS NULL
+     WHERE u.blocked_at IS NULL AND NOT u.is_maintainer
      GROUP BY 1 ORDER BY 2 DESC, 1`,
   );
   const sent = await db.query<{
@@ -107,6 +126,7 @@ export async function weekMetrics(
       joined: Number(u.joined),
       blocked: Number(u.blocked),
     },
+    activity: { people: activePeople.rows[0]!.n, actions: actions.rows },
     postcodes: {
       total: postcodes.rows.reduce((n, r) => n + Number(r.count), 0),
       byCountry: postcodes.rows.map((r) => ({

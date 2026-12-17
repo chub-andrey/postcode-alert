@@ -24,7 +24,8 @@ import { pollGovAlerts } from "../ingest/poll-gov-alerts.js";
 import { notifyCheckIns } from "../notify/checkin.js";
 import { FEEDS } from "../feeds.js";
 import { weeklyMetricsReport } from "../maintainer/weekly.js";
-import { metricsMessage } from "../messages/maintainer.js";
+import { metricsMessage, newUserMessage } from "../messages/maintainer.js";
+import { markMaintainer } from "../activity.js";
 import { weekMetrics } from "../metrics.js";
 import { osmTiles } from "../map/render.js";
 import { osmRoads } from "../ingest/osm-roads.js";
@@ -135,6 +136,10 @@ const bot = createTelegramBot({
   pool,
   tiles,
   maintainerChat,
+  onNewUser: (user) =>
+    void toMaintainer(newUserMessage(user)).catch((err: unknown) =>
+      console.warn("Could not tell the maintainer about a new user:", err),
+    ),
   stats: async () => {
     const client = await pool.connect();
     try {
@@ -255,6 +260,7 @@ async function round(): Promise<void> {
       );
     }
     console.log(`${clock()}  Met Office warnings: ${weatherReport}`);
+    await markMaintainer(client, "telegram", maintainerChat);
     await checkFeeds(client, toMaintainer, new Date(), awakeSince);
     await checkFloodOutlines(client, report);
     void inBackground("maintenance", async (c) => {

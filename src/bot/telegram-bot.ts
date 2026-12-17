@@ -11,6 +11,7 @@ import {
 } from "../messages/bot.js";
 import {
   BotLogic,
+  type NewUser,
   type PendingHomes,
   type PendingPostcodes,
   type Reply,
@@ -31,6 +32,8 @@ export interface TelegramBotOptions {
   maintainerChat?: string;
   /** The week's numbers, as text, for /stats. */
   stats?: () => Promise<string>;
+  /** Someone added their first postcode (never the maintainer). */
+  onNewUser?: (user: NewUser) => void;
 }
 
 export function createTelegramBot(options: TelegramBotOptions): Bot {
@@ -46,7 +49,12 @@ export function createTelegramBot(options: TelegramBotOptions): Bot {
     const client = await options.pool.connect();
     try {
       return await fn(
-        new BotLogic(client, { pending, pendingHomes, tiles: options.tiles }),
+        new BotLogic(client, {
+          pending,
+          pendingHomes,
+          tiles: options.tiles,
+          maintainerChat: options.maintainerChat,
+        }),
       );
     } finally {
       client.release();
@@ -103,11 +111,12 @@ export function createTelegramBot(options: TelegramBotOptions): Bot {
       return;
     }
     await ctx.replyWithChatAction("typing");
-    const { reply, added } = await withLogic((l) =>
+    const { reply, added, newUser } = await withLogic((l) =>
       l.text(chatOf(ctx), ctx.message.text),
     );
     await send(ctx, reply);
     if (added) options.onSubscriptionsChanged();
+    if (newUser) options.onNewUser?.(newUser);
   });
 
   // "Send where I am now", or a pin moved by hand (📎 → Location).
