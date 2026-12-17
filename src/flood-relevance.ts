@@ -13,6 +13,27 @@ import type { FloodStatus } from "./subscriptions.js";
 
 /** A postcode is one point; this buffer covers some of the area around it. */
 export const FLOOD_BUFFER_METRES = 500;
+/** A home spot the person set: a pin can be a little off, and a house has some size. */
+export const HOME_BUFFER_METRES = 50;
+
+/**
+ * SQL for the point and distance flood areas are matched on, for subscription alias `s`:
+ * the home spot if the person set one, otherwise the postcode with its wider buffer.
+ */
+export const FLOOD_POINT = "COALESCE(s.home_location, s.location)";
+export const FLOOD_RADIUS = `(CASE WHEN s.home_location IS NULL THEN ${FLOOD_BUFFER_METRES} ELSE ${HOME_BUFFER_METRES} END)`;
+
+/**
+ * SQL, for subscription alias `s`: the postcode is on the edge of a flood area, i.e. some of
+ * the ground within the buffer is in the area and some is not. Only there can the home's own
+ * spot change anything; postcodes fully inside or fully outside are never asked for it.
+ */
+export const ON_FLOOD_EDGE = `EXISTS (
+  SELECT 1 FROM flood_areas edge
+  WHERE edge.geometry IS NOT NULL
+    AND ST_DWithin(edge.geometry, s.location, ${FLOOD_BUFFER_METRES})
+    AND NOT ST_Covers(edge.geometry::geometry, ST_Buffer(s.location, ${FLOOD_BUFFER_METRES})::geometry))`;
+
 /** EA matches areas on their extent, so 1 km safely covers every outline within 500 m. */
 const SEARCH_KM = 1;
 
@@ -46,6 +67,7 @@ export async function floodCheckAt(
   db: pg.ClientBase,
   place: Place,
   fetchFn: Fetch = fetch,
+  bufferMetres: number = FLOOD_BUFFER_METRES,
 ): Promise<FloodCheck> {
   if (place.country !== "England") return { status: "unavailable", areas: [] };
 
@@ -62,7 +84,7 @@ export async function floodCheckAt(
     [ids, place.longitude, place.latitude],
   );
   const areas = result.rows;
-  const within = areas.filter((a) => a.metres <= FLOOD_BUFFER_METRES);
+  const within = areas.filter((a) => a.metres <= bufferMetres);
   const status = within.some((a) => a.kind === "warning")
     ? "in_warning_area"
     : within.length > 0
@@ -81,9 +103,10 @@ export async function checkFloodRelevance(
   subscriptionId: string,
   fetchFn: Fetch = fetch,
 ): Promise<FloodStatus> {
-  const found = await db.query<Place>(
-    `SELECT country, ST_Y(location::geometry) AS latitude, ST_X(location::geometry) AS longitude
-     FROM subscriptions WHERE id = $1`,
+  const found = await db.query<Place & { home: boolean }>(
+    `SELECT s.country, ST_Y(${FLOOD_POINT}::geometry) AS latitude,
+            ST_X(${FLOOD_POINT}::geometry) AS longitude, s.home_location IS NOT NULL AS home
+     FROM subscriptions s WHERE s.id = $1`,
     [subscriptionId],
   );
   const place = found.rows[0];
@@ -91,7 +114,14 @@ export async function checkFloodRelevance(
 
   let status: FloodStatus;
   try {
-    status = (await floodCheckAt(db, place, fetchFn)).status;
+    status = (
+      await floodCheckAt(
+        db,
+        place,
+        fetchFn,
+        place.home ? HOME_BUFFER_METRES : FLOOD_BUFFER_METRES,
+      )
+    ).status;
   } catch (err) {
     console.warn(
       `Flood check for subscription ${subscriptionId} failed; will retry`,
@@ -185,6 +215,19 @@ export async function ensureFloodArea(
   await saveFloodArea(db, area, await fetchFloodAreaPolygon(id, fetchFn));
 }
 
+/** The postcode is on the edge of a flood area and its home spot is not set yet. */
+export async function shouldAskForHome(
+  db: pg.ClientBase,
+  subscriptionId: string,
+): Promise<boolean> {
+  const row = await db.query<{ ask: boolean }>(
+    `SELECT s.home_location IS NULL AND s.flood_status <> 'unavailable' AND ${ON_FLOOD_EDGE} AS ask
+     FROM subscriptions s WHERE s.id = $1`,
+    [subscriptionId],
+  );
+  return row.rows[0]?.ask ?? false;
+}
+
 /** Checks again every subscription whose flood status is still unknown (EA was down). */
 export async function recheckUnknownFloodStatus(
   db: pg.ClientBase,
@@ -204,9 +247,9 @@ export async function floodAreaNamesNear(
 ): Promise<string[]> {
   const rows = await db.query<{ label: string }>(
     `SELECT fa.label FROM flood_areas fa JOIN subscriptions s ON s.id = $1
-     WHERE fa.kind = $2 AND ST_DWithin(fa.geometry, s.location, $3)
-     ORDER BY ST_Distance(fa.geometry, s.location), fa.id`,
-    [subscriptionId, kind, FLOOD_BUFFER_METRES],
+     WHERE fa.kind = $2 AND ST_DWithin(fa.geometry, ${FLOOD_POINT}, ${FLOOD_RADIUS})
+     ORDER BY ST_Distance(fa.geometry, ${FLOOD_POINT}), fa.id`,
+    [subscriptionId, kind],
   );
   return rows.rows.map((r) => r.label);
 }

@@ -1,8 +1,18 @@
 import { autoRetry } from "@grammyjs/auto-retry";
-import { Bot, type Context, InlineKeyboard } from "grammy";
+import { Bot, type Context, InlineKeyboard, Keyboard } from "grammy";
 import type pg from "pg";
-import { BOT_ABOUT, BOT_COMMANDS, BOT_DESCRIPTION } from "../messages/bot.js";
-import { BotLogic, type PendingPostcodes, type Reply } from "./logic.js";
+import {
+  BOT_ABOUT,
+  BOT_COMMANDS,
+  BOT_DESCRIPTION,
+  text,
+} from "../messages/bot.js";
+import {
+  BotLogic,
+  type PendingHomes,
+  type PendingPostcodes,
+  type Reply,
+} from "./logic.js";
 
 // Translates Telegram updates into BotLogic calls and replies back. No decisions here.
 
@@ -21,12 +31,13 @@ export function createTelegramBot(options: TelegramBotOptions): Bot {
   bot.api.config.use(autoRetry({ maxRetryAttempts: 3, maxDelaySeconds: 60 }));
 
   const pending: PendingPostcodes = new Map();
+  const pendingHomes: PendingHomes = new Map();
 
   /** Each update gets its own database connection, so transactions never interleave. */
   async function withLogic<T>(fn: (logic: BotLogic) => Promise<T>): Promise<T> {
     const client = await options.pool.connect();
     try {
-      return await fn(new BotLogic(client, { pending }));
+      return await fn(new BotLogic(client, { pending, pendingHomes }));
     } finally {
       client.release();
     }
@@ -58,6 +69,9 @@ export function createTelegramBot(options: TelegramBotOptions): Bot {
   bot.command("support", async (ctx) =>
     send(ctx, await withLogic((l) => l.support(chatOf(ctx)))),
   );
+  bot.command("home", async (ctx) =>
+    send(ctx, await withLogic((l) => l.home(chatOf(ctx)))),
+  );
   bot.command("status", async (ctx) =>
     send(ctx, await withLogic((l) => l.status(chatOf(ctx)))),
   );
@@ -76,6 +90,16 @@ export function createTelegramBot(options: TelegramBotOptions): Bot {
     );
     await send(ctx, reply);
     if (added) options.onSubscriptionsChanged();
+  });
+
+  // "Send where I am now", or a pin moved by hand (📎 → Location).
+  bot.on("message:location", async (ctx) => {
+    const { latitude, longitude } = ctx.message.location;
+    const { reply, changed } = await withLogic((l) =>
+      l.location(chatOf(ctx), latitude, longitude),
+    );
+    await send(ctx, reply);
+    if (changed) options.onSubscriptionsChanged();
   });
 
   bot.on("callback_query:data", async (ctx) => {
@@ -109,7 +133,11 @@ async function send(ctx: Context, reply: Reply): Promise<void> {
           row.map((b) => InlineKeyboard.text(b.text, b.data)),
         ),
       )
-    : undefined;
+    : reply.keyboard === "location"
+      ? new Keyboard().requestLocation(text.homeSendNow).resized().oneTime()
+      : reply.keyboard === "remove"
+        ? { remove_keyboard: true as const }
+        : undefined;
   await ctx.reply(reply.text, {
     link_preview_options: { is_disabled: true },
     ...(keyboard ? { reply_markup: keyboard } : {}),

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import type pg from "pg";
-import { FLOOD_BUFFER_METRES } from "../flood-relevance.js";
+import { FLOOD_POINT, FLOOD_RADIUS } from "../flood-relevance.js";
 import { SOURCE as FLOOD_SOURCE } from "../ingest/ea-flood.js";
 import type { FloodStatus } from "../subscriptions.js";
 import {
@@ -64,8 +64,8 @@ export async function floodHistoryFor(
 
   const areas = await db.query<{ id: string }>(
     `SELECT fa.id FROM flood_areas fa JOIN subscriptions s ON s.id = $1
-     WHERE fa.kind = $2 AND ST_DWithin(fa.geometry, s.location, $3)`,
-    [subscriptionId, kind, FLOOD_BUFFER_METRES],
+     WHERE fa.kind = $2 AND ST_DWithin(fa.geometry, ${FLOOD_POINT}, ${FLOOD_RADIUS})`,
+    [subscriptionId, kind],
   );
   const ids = areas.rows.map((r) => r.id);
   // Our own records after the archive ends, by area: one per event, at the level it reached.

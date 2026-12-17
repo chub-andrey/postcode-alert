@@ -1,13 +1,18 @@
 import type pg from "pg";
 import type { Channel } from "../channels/channel.js";
-import { ensureFloodArea, FLOOD_BUFFER_METRES } from "../flood-relevance.js";
+import {
+  ensureFloodArea,
+  FLOOD_POINT,
+  FLOOD_RADIUS,
+  ON_FLOOD_EDGE,
+} from "../flood-relevance.js";
 import { SOURCE } from "../ingest/ea-flood.js";
 import {
   PLACE_COLUMNS,
   type PlaceRow,
   radioForRow,
 } from "../radio/subscription-radio.js";
-import { HELP_BUTTON, sendTo } from "./send.js";
+import { HELP_BUTTON, homeButton, sendTo } from "./send.js";
 import { riverLevelFor } from "../river-levels.js";
 import {
   type FloodItem,
@@ -39,6 +44,8 @@ export interface NotifyResult {
 }
 
 interface DueRow extends PlaceRow {
+  /** The postcode is on the edge of a flood area and its home spot is not set. */
+  ask_home: boolean;
   event_id: string;
   version: number;
   severity: string;
@@ -69,11 +76,13 @@ export async function notifyFloods(
             ${PLACE_COLUMNS},
             u.channel, u.channel_user_id,
             u.quiet_hours_start::text, u.quiet_hours_end::text,
-            last.severity AS previous_severity
+            last.severity AS previous_severity,
+            (s.home_location IS NULL AND ${ON_FLOOD_EDGE}) AS ask_home
      FROM events e
      JOIN flood_areas fa ON fa.id = e.source_id
      JOIN subscriptions s
-       ON ST_DWithin(fa.geometry, s.location, $2) AND s.flood_status <> 'unavailable'
+       ON ST_DWithin(fa.geometry, ${FLOOD_POINT}, ${FLOOD_RADIUS})
+          AND s.flood_status <> 'unavailable'
      JOIN users u ON u.id = s.user_id AND u.blocked_at IS NULL
      LEFT JOIN LATERAL (
        SELECT d.version, d.severity FROM deliveries d
@@ -83,9 +92,9 @@ export async function notifyFloods(
      WHERE e.source = $1
        AND (last.version IS NULL OR last.version < e.version)
        AND (e.status = 'active'
-            OR (e.ended_at > $3::timestamptz - $4::interval AND last.version IS NOT NULL))
+            OR (e.ended_at > $2::timestamptz - $3::interval AND last.version IS NOT NULL))
      ORDER BY s.id, e.id`,
-    [SOURCE, FLOOD_BUFFER_METRES, now, ENDED_WINDOW],
+    [SOURCE, now, ENDED_WINDOW],
   );
 
   const bySubscription = new Map<string, DueRow[]>();
@@ -142,7 +151,9 @@ export async function notifyFloods(
       options.channels,
       first,
       floodMessage({ ...first, radio: radioForRow(first) }, items),
-      HELP_BUTTON,
+      first.ask_home
+        ? [...HELP_BUTTON, ...homeButton(first.subscription_id)]
+        : HELP_BUTTON,
     );
     if (outcome !== "sent") {
       result.failed++;
@@ -241,10 +252,11 @@ export async function activeFloodsFor(
     `SELECT e.severity, fa.label AS area_name
      FROM events e
      JOIN flood_areas fa ON fa.id = e.source_id
-     JOIN subscriptions s ON s.id = $2 AND ST_DWithin(fa.geometry, s.location, $3)
+     JOIN subscriptions s
+       ON s.id = $2 AND ST_DWithin(fa.geometry, ${FLOOD_POINT}, ${FLOOD_RADIUS})
      WHERE e.source = $1 AND e.status = 'active'
      ORDER BY e.severity DESC, fa.label`,
-    [SOURCE, subscriptionId, FLOOD_BUFFER_METRES],
+    [SOURCE, subscriptionId],
   );
   return rows.rows
     .filter((r) => isFloodSeverity(r.severity))

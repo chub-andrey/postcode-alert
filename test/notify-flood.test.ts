@@ -245,8 +245,17 @@ describe("notifyFloods", () => {
       now: NOON,
       fetchFn: noFetch,
     });
+    // SW1A 1AA is 27 m from the area's edge, so it also gets the home spot question.
     expect(buttons).toEqual([
-      [[{ text: "What help can I get?", data: "help" }]],
+      [
+        [{ text: "What help can I get?", data: "help" }],
+        [
+          {
+            text: "Is this really about my house?",
+            data: expect.stringMatching(/^home:\d+$/),
+          },
+        ],
+      ],
     ]);
   });
 
