@@ -13,6 +13,7 @@ Add the postcodes you care about (home, parents, work) and get only the alerts t
 - Unplanned and planned power cuts from network operators
 - High air pollution forecasts from DEFRA
 - What to do, who to call and which local BBC radio station to tune in to
+- A map of the flood area with your postcode (or home) pinned, after a new flood alert. Map data © OpenStreetMap contributors, tiles from tile.openstreetmap.org under the [OSM tile usage policy](https://operations.osmfoundation.org/policies/tiles/); a public launch will move to a tile provider or our own tiles.
 
 ## Principles
 

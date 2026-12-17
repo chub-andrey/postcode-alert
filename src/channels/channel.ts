@@ -11,6 +11,12 @@ export interface Channel {
     text: string,
     buttons?: ChannelButton[][],
   ): Promise<void>;
+  /** Sends a picture (PNG) with a short caption, if the channel can. Throws if not delivered. */
+  sendImage?(
+    channelUserId: string,
+    png: Buffer,
+    caption: string,
+  ): Promise<void>;
 }
 
 /** A button under a message; pressing it sends `data` back to the bot. */

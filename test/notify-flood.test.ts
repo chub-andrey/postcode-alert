@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import sharp from "sharp";
 import type pg from "pg";
 import {
   afterAll,
@@ -228,6 +229,99 @@ describe("notifyFloods", () => {
 
     await db.query("UPDATE events SET severity = 'flood_warning'");
     expect((await notify()).sent.map((m) => m.to)).toEqual([home]);
+  });
+
+  describe("map after the alert", () => {
+    const tile = sharp({
+      create: {
+        width: 256,
+        height: 256,
+        channels: 3,
+        background: { r: 200, g: 200, b: 200 },
+      },
+    })
+      .png()
+      .toBuffer();
+    const tiles = async () => tile;
+
+    function withImages() {
+      const log: string[] = [];
+      const channel: Channel = {
+        name: "test",
+        async send(_to, text) {
+          log.push(`text: ${text.split("\n")[0]}`);
+        },
+        async sendImage(_to, png, caption) {
+          expect(png.subarray(1, 4).toString()).toBe("PNG");
+          log.push(`image: ${caption}`);
+        },
+      };
+      return { log, channels: { telegram: channel } };
+    }
+
+    it("sends a map of the area after a new alert, not when it ends", async () => {
+      await subscribe();
+      const box = withImages();
+      const run = (now = NOON) =>
+        notifyFloods(db, {
+          channels: box.channels,
+          now,
+          fetchFn: noFetch,
+          tiles,
+        });
+
+      await syncEvents(db, "ea_flood", [
+        warning(WARNING_AREA, "flood_warning"),
+      ]);
+      await run();
+      expect(box.log).toEqual([
+        expect.stringMatching(/^text: /),
+        "image: 🗺 Flood Warning area: Tidal Thames at Westminster (shaded). 📍 Home — SW1A 1AA.",
+      ]);
+
+      box.log.length = 0;
+      await syncEvents(db, "ea_flood", [warning(WARNING_AREA, "ended")]);
+      await run();
+      expect(box.log).toEqual([expect.stringMatching(/^text: /)]);
+    });
+
+    it("pins the home's spot once it is set", async () => {
+      await subscribe();
+      await db.query(
+        "UPDATE subscriptions SET home_location = ST_MakePoint(-0.1405, 51.5005)::geography",
+      );
+      const box = withImages();
+      await syncEvents(db, "ea_flood", [
+        warning(WARNING_AREA, "flood_warning"),
+      ]);
+      await notifyFloods(db, {
+        channels: box.channels,
+        now: NOON,
+        fetchFn: noFetch,
+        tiles,
+      });
+      expect(box.log[1]).toBe(
+        "image: 🗺 Flood Warning area: Tidal Thames at Westminster (shaded). 📍 your home (Home).",
+      );
+    });
+
+    it("still sends the alert, and counts it sent, when the map cannot be drawn", async () => {
+      await subscribe();
+      const box = withImages();
+      await syncEvents(db, "ea_flood", [
+        warning(WARNING_AREA, "flood_warning"),
+      ]);
+      const result = await notifyFloods(db, {
+        channels: box.channels,
+        now: NOON,
+        fetchFn: noFetch,
+        tiles: async () => {
+          throw new Error("tile server down");
+        },
+      });
+      expect(result).toMatchObject({ sent: 1, failed: 0 });
+      expect(box.log).toEqual([expect.stringMatching(/^text: /)]);
+    });
   });
 
   it("puts the What help can I get? button under the alert", async () => {

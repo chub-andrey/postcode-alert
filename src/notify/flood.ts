@@ -13,11 +13,14 @@ import {
   radioForRow,
 } from "../radio/subscription-radio.js";
 import { HELP_BUTTON, homeButton, sendTo } from "./send.js";
+import { type Outline, renderMap, type TileSource } from "../map/render.js";
 import { riverLevelFor } from "../river-levels.js";
 import {
   type FloodItem,
   type FloodSeverity,
+  floodMapCaption,
   floodMessage,
+  freshestItem,
   isFloodSeverity,
 } from "../messages/flood.js";
 
@@ -35,7 +38,12 @@ export interface NotifyOptions {
   channels: Record<string, Channel>;
   now?: Date;
   fetchFn?: Fetch;
+  /** Map tiles for a picture of the area after new or raised alerts; none, no picture. */
+  tiles?: TileSource;
 }
+
+/** A map that takes longer than this is skipped: the alert has already gone. */
+const MAP_TIMEOUT_MS = 20_000;
 
 export interface NotifyResult {
   sent: number;
@@ -161,8 +169,73 @@ export async function notifyFloods(
     }
     await recordDeliveries(db, toSend, first.channel);
     result.sent++;
+
+    const fresh = freshestItem(items);
+    const channel = options.channels[first.channel];
+    if (fresh && options.tiles && channel?.sendImage)
+      await sendFloodMap(db, channel, first, fresh, options.tiles);
   }
   return result;
+}
+
+/**
+ * After the alert: a map of the area with the postcode or home pinned. Extra, never needed:
+ * any failure is logged and nothing else happens.
+ */
+async function sendFloodMap(
+  db: pg.ClientBase,
+  channel: Channel,
+  row: DueRow,
+  item: FloodItem,
+  tiles: TileSource,
+): Promise<void> {
+  try {
+    const found = await db.query<{
+      outline: string;
+      lat: number;
+      lon: number;
+      home: boolean;
+    }>(
+      `SELECT ST_AsGeoJSON(fa.geometry) AS outline,
+              ST_Y(${FLOOD_POINT}::geometry) AS lat, ST_X(${FLOOD_POINT}::geometry) AS lon,
+              s.home_location IS NOT NULL AS home
+       FROM flood_areas fa, subscriptions s WHERE fa.id = $1 AND s.id = $2`,
+      [item.areaId, row.subscription_id],
+    );
+    const place = found.rows[0];
+    if (!place) return;
+    const png = await withTimeout(
+      renderMap(JSON.parse(place.outline) as Outline, place, tiles),
+      MAP_TIMEOUT_MS,
+    );
+    await channel.sendImage!(
+      row.channel_user_id,
+      png,
+      floodMapCaption(item, { ...row, home: place.home }),
+    );
+  } catch (err) {
+    console.warn(
+      `Flood map for subscription ${row.subscription_id} not sent:`,
+      err,
+    );
+  }
+}
+
+async function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([
+      work,
+      new Promise<T>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(`timed out after ${ms} ms`)),
+          ms,
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function toItem(row: DueRow): FloodItem {
