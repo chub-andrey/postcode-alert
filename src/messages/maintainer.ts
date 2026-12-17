@@ -1,5 +1,6 @@
 // Messages to the maintainer (not to users): plain English, short, what to look at first.
 
+import type { NewUser } from "../bot/logic.js";
 import type { Metrics } from "../metrics.js";
 import { when } from "./power.js";
 
@@ -103,10 +104,30 @@ function percent(part: number, whole: number): string {
   return p >= 99.95 || p === 0 ? `${Math.round(p)}%` : `${p.toFixed(1)}%`;
 }
 
+const ACTION_NAMES: Record<
+  Metrics["activity"]["actions"][number]["action"],
+  string
+> = {
+  status: "opened /status",
+  postcode_added: "added a postcode",
+  postcode_removed: "removed a postcode",
+};
+
+function activityLine(a: Metrics["activity"]): string {
+  const did = a.actions.map(
+    (x) =>
+      `${ACTION_NAMES[x.action]} ${x.count} ${x.count === 1 ? "time" : "times"}`,
+  );
+  return (
+    `🙋 Active: ${a.people} ${a.people === 1 ? "person" : "people"} used the bot themselves` +
+    (did.length > 0 ? ` (${did.join(", ")}).` : ".")
+  );
+}
+
 /** The weekly numbers for the maintainer (and /stats). */
 export function metricsMessage(m: Metrics): string {
   const people = [
-    `👥 People: ${m.users.active} receiving alerts, ${m.users.joined} joined in these days, ${m.users.blocked} blocked the bot in all.`,
+    `👥 People (not counting you): ${m.users.active} receiving alerts, ${m.users.joined} joined in these days, ${m.users.blocked} blocked the bot in all.`,
     `📍 Postcodes: ${m.postcodes.total}` +
       (m.postcodes.total > 0
         ? ` (${m.postcodes.byCountry.map((c) => `${c.country} ${c.count}`).join(", ")}).`
@@ -120,7 +141,7 @@ export function metricsMessage(m: Metrics): string {
         ? `Counting started ${dayName(m.countingSince)}. Messages, uptime and feeds are counted from the next whole day, so the first numbers come in the next report.`
         : "Counting has not started yet: no feed has been polled.",
       "",
-      `👥 People: ${m.users.active} receiving alerts, ${m.users.blocked} blocked the bot in all.`,
+      `👥 People (not counting you): ${m.users.active} receiving alerts, ${m.users.blocked} blocked the bot in all.`,
       people[1]!,
     ].join("\n");
   }
@@ -177,6 +198,7 @@ export function metricsMessage(m: Metrics): string {
     `📊 ${dayName(m.from)} – ${dayName(m.to)}${partial}`,
     "",
     ...people,
+    activityLine(m.activity),
     `✉️ Messages sent: ${sentTotal}` +
       (sentTotal > 0
         ? `: ${list(byKind)}. By channel: ${list(byChannel)}.`
@@ -185,4 +207,9 @@ export function metricsMessage(m: Metrics): string {
     bot,
     ...feeds,
   ].join("\n");
+}
+
+/** Someone added their first postcode. Nothing that could identify them. */
+export function newUserMessage(user: NewUser): string {
+  return `👤 New user, 1 postcode (${user.country ?? "country unknown"}). People receiving alerts now: ${user.people} (not counting you).`;
 }

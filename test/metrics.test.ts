@@ -204,6 +204,7 @@ describe("before a whole week is counted", () => {
       days: 7,
       countingSince: "2026-12-01",
       users: { active: 1, joined: 0, blocked: 0 },
+      activity: { people: 0, actions: [] },
       postcodes: { total: 1, byCountry: [{ country: "England", count: 1 }] },
       sent: [],
       feeds: [{ name: "UK Power Networks", ok: 0, failed: 0 }],
@@ -224,6 +225,13 @@ describe("metricsMessage", () => {
     days: 7,
     countingSince: "2026-11-30",
     users: { active: 5, joined: 2, blocked: 1 },
+    activity: {
+      people: 3,
+      actions: [
+        { action: "status", count: 9 },
+        { action: "postcode_added", count: 1 },
+      ],
+    },
     postcodes: {
       total: 7,
       byCountry: [
@@ -259,8 +267,9 @@ describe("metricsMessage", () => {
       [
         "📊 Thu 10 Dec – Wed 16 Dec",
         "",
-        "👥 People: 5 receiving alerts, 2 joined in these days, 1 blocked the bot in all.",
+        "👥 People (not counting you): 5 receiving alerts, 2 joined in these days, 1 blocked the bot in all.",
         "📍 Postcodes: 7 (England 6, Wales 1).",
+        "🙋 Active: 3 people used the bot themselves (opened /status 9 times, added a postcode 1 time).",
         "✉️ Messages sent: 8: floods 5, power cuts 3. By channel: telegram 7, whatsapp 1.",
         "",
         "🤖 Bot running: about 99.2% of the time (2000 of 2016 rounds), off for about 1 h (the bot stopped, or the computer slept). Feeds are judged only while it ran.",
