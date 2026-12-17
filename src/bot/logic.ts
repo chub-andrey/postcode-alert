@@ -272,7 +272,19 @@ export class BotLogic {
     );
     return {
       reply: {
-        text: text.homeSaved(sub.label, sub.postcode, flood, risk),
+        text: text.homeSaved(
+          sub.label,
+          sub.postcode,
+          flood,
+          risk,
+          flood === "in_warning_area" || flood === "in_alert_area"
+            ? await floodPointInside(
+                this.db,
+                subscriptionId,
+                flood === "in_warning_area" ? "warning" : "alert",
+              )
+            : true,
+        ),
         keyboard: "remove",
       },
       changed: true,
