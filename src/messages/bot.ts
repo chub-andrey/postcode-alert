@@ -20,6 +20,7 @@ export const BOT_COMMANDS = [
   { command: "support", description: "What help you can get" },
   { command: "list", description: "Your postcodes" },
   { command: "home", description: "Set your home's exact spot" },
+  { command: "quiet", description: "Quiet hours at night" },
   { command: "remove", description: "Stop alerts for one postcode" },
   { command: "delete", description: "Delete all your data" },
   { command: "help", description: "How this bot works" },
@@ -35,10 +36,11 @@ export const HOME_BUTTON_TEXT = "Is this really about my house?";
 export const text = {
   welcome:
     "Hello! I send alerts about emergencies that affect your postcodes: floods, severe weather, power cuts and air pollution.\n\n" +
-    "Send me a postcode to start, e.g. SW1A 1AA.",
+    "Send me a postcode to start, e.g. SW1A 1AA.\n\n" +
+    "Alerts come at any hour. To keep the night quiet, use /quiet: urgent ones (like a Severe Flood Warning) still come at once.",
   help:
     "Send a postcode to add it (up to 5). I'll ask what to call it, e.g. Home or Mum.\n\n" +
-    "/status – what's happening at your postcodes now\n/support – what help you can get (power cut payments, after a flood)\n/list – your postcodes\n/home – set your home's exact spot, for postcodes on the edge of a flood area\n/remove – stop alerts for one postcode\n/delete – delete all your data\n\n" +
+    "/status – what's happening at your postcodes now\n/support – what help you can get (power cut payments, after a flood)\n/list – your postcodes\n/home – set your home's exact spot, for postcodes on the edge of a flood area\n/quiet – quiet hours at night\n/remove – stop alerts for one postcode\n/delete – delete all your data\n\n" +
     "I only message you when something affects your postcodes, and once a month if all has been quiet, so you know I am still watching.",
   askLabel: (postcode: string) =>
     `${postcode}: found. What should I call it? Send a short name, e.g. Home, Mum or Work.`,
@@ -84,6 +86,20 @@ export const text = {
     ].join("\n"),
   removePick: "Which postcode should I stop alerts for?",
   statusPick: "Which postcode?",
+  quiet: (from: string | null, to: string | null) =>
+    [
+      from && to
+        ? `🌙 Quiet hours: ${from}–${to}, UK time.`
+        : "🌙 Quiet hours are off: alerts come at any hour.",
+      "",
+      "In quiet hours, alerts wait until the morning. These still come at once, because they can't wait: Severe Flood Warnings, red weather warnings, Emergency Alerts and a new power cut.",
+      "",
+      "Pick quiet hours:",
+    ].join("\n"),
+  quietSet: (from: string, to: string) =>
+    `🌙 Quiet hours set: ${from}–${to}, UK time. Change them any time with /quiet.`,
+  quietOff: "🔔 Quiet hours off: alerts come at any hour.",
+  quietOffButton: "Off",
   removed: (label: string, postcode: string) =>
     `Removed ${label} — ${postcode}. No more alerts for it.`,
   alreadyGone: "That postcode was already removed.",
