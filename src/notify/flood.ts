@@ -13,7 +13,12 @@ import {
   radioForRow,
 } from "../radio/subscription-radio.js";
 import { HELP_BUTTON, homeButton, sendTo } from "./send.js";
-import { type Outline, renderMap, type TileSource } from "../map/render.js";
+import {
+  type Outline,
+  renderMap,
+  type TileSource,
+  withTimeout,
+} from "../map/render.js";
 import { riverLevelFor } from "../river-levels.js";
 import {
   type FloodItem,
@@ -218,23 +223,6 @@ async function sendFloodMap(
       `Flood map for subscription ${row.subscription_id} not sent:`,
       err,
     );
-  }
-}
-
-async function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
-  let timer: NodeJS.Timeout | undefined;
-  try {
-    return await Promise.race([
-      work,
-      new Promise<T>((_, reject) => {
-        timer = setTimeout(
-          () => reject(new Error(`timed out after ${ms} ms`)),
-          ms,
-        );
-      }),
-    ]);
-  } finally {
-    clearTimeout(timer);
   }
 }
 

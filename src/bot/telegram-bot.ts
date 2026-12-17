@@ -1,5 +1,7 @@
 import { autoRetry } from "@grammyjs/auto-retry";
-import { Bot, type Context, InlineKeyboard, Keyboard } from "grammy";
+import { Bot, type Context, InlineKeyboard, InputFile, Keyboard } from "grammy";
+import type { MapImage } from "../map/status-maps.js";
+import type { TileSource } from "../map/render.js";
 import type pg from "pg";
 import {
   BOT_ABOUT,
@@ -23,6 +25,8 @@ export interface TelegramBotOptions {
   onSubscriptionsChanged: () => void;
   /** Called when handling an update failed (the person got no reply). */
   onError?: (err: unknown) => void;
+  /** Map tiles for /status maps. */
+  tiles?: TileSource;
 }
 
 export function createTelegramBot(options: TelegramBotOptions): Bot {
@@ -37,7 +41,9 @@ export function createTelegramBot(options: TelegramBotOptions): Bot {
   async function withLogic<T>(fn: (logic: BotLogic) => Promise<T>): Promise<T> {
     const client = await options.pool.connect();
     try {
-      return await fn(new BotLogic(client, { pending, pendingHomes }));
+      return await fn(
+        new BotLogic(client, { pending, pendingHomes, tiles: options.tiles }),
+      );
     } finally {
       client.release();
     }
@@ -117,6 +123,7 @@ export function createTelegramBot(options: TelegramBotOptions): Bot {
         .editMessageReplyMarkup({ reply_markup: undefined })
         .catch(() => {});
     if (result.reply) await send(ctx, result.reply);
+    await sendImages(ctx, result.images);
   });
 
   bot.catch((err) => {
@@ -142,6 +149,21 @@ async function send(ctx: Context, reply: Reply): Promise<void> {
     link_preview_options: { is_disabled: true },
     ...(keyboard ? { reply_markup: keyboard } : {}),
   });
+  await sendImages(ctx, reply.images);
+}
+
+/** Pictures after the text. Extra: one that fails is logged, never an error for the person. */
+async function sendImages(
+  ctx: Context,
+  images: MapImage[] = [],
+): Promise<void> {
+  for (const image of images) {
+    await ctx
+      .replyWithPhoto(new InputFile(image.png, "map.png"), {
+        caption: image.caption.slice(0, 1024),
+      })
+      .catch((err: unknown) => console.warn("Map not sent:", err));
+  }
 }
 
 /** Name, about, description and command menu. Safe to repeat on every start. */
