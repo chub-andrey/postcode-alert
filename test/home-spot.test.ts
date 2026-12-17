@@ -300,6 +300,14 @@ describe("setting the home's spot in the bot", () => {
 
     const ok = await bot().location("c4", 52.019, -1.0);
     expect(ok.reply.text).toContain("Your home is in a flood warning area");
+
+    // 33 m outside the edge: still alerted (50 m around a home), but not "in" it.
+    await bot().home("c4");
+    const near = await bot().location("c4", 52.0203, -1.0);
+    expect(near.reply.text).toContain(
+      "Your home is just outside a flood warning area. You'll still get its flood alerts.",
+    );
+    expect(near.reply.text).not.toContain("Your home is in");
   });
 
   it("ignores a location nobody asked for, and /cancel stops waiting", async () => {

@@ -141,10 +141,11 @@ export const text = {
     postcode: string,
     flood: FloodStatus,
     risk: HomeRisk | null = null,
+    inside = true,
   ) =>
     [
       b(`✅ Saved your home's spot for ${esc(label)} · ${esc(postcode)}.`),
-      homeFlood(flood),
+      homeFlood(flood, inside),
       ...(risk ? ["", homeRiskText(risk)] : []),
     ].join("\n"),
   homeNotAsked: "To set your home's exact spot, send /home.",
@@ -183,13 +184,20 @@ export function homeRiskText(risk: HomeRisk): string {
   return lines.join("\n");
 }
 
-/** What the home's own spot means for flood alerts. A hint, never a promise of safety. */
-function homeFlood(flood: FloodStatus): string {
+/**
+ * What the home's own spot means for flood alerts. A hint, never a promise of safety.
+ * inside: the spot itself is in the area, not only within a few metres of it.
+ */
+function homeFlood(flood: FloodStatus, inside: boolean): string {
   switch (flood) {
     case "in_warning_area":
-      return "🌊 Your home is in a flood warning area: you'll get flood alerts for it.";
+      return inside
+        ? "🌊 Your home is in a flood warning area: you'll get flood alerts for it."
+        : "🌊 Your home is just outside a flood warning area. You'll still get its flood alerts.";
     case "in_alert_area":
-      return "🌊 Your home is in a wide flood alert area: you'll get flood alerts for it.";
+      return inside
+        ? "🌊 Your home is in a wide flood alert area: you'll get flood alerts for it."
+        : "🌊 Your home is just outside a flood alert area. You'll still get its flood alerts.";
     case "not_in_area":
       return "🌊 Your home's spot is outside the Environment Agency's flood areas, so flood alerts for the postcode won't come here. Water can still reach places outside them: if it is rising near you, follow local advice.";
     case "unavailable":
