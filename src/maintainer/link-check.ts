@@ -73,6 +73,15 @@ export const ADVICE_SOURCES: AdviceSource[] = [
     phrases: ["11am and 3pm", "sunscreen", "alcohol"],
   },
   {
+    // Cold-Health Alert advice (src/messages/health-alerts.ts).
+    url: "https://www.nhs.uk/live-well/seasonal-health/keep-warm-keep-well/",
+    phrases: [
+      "at least 18°C",
+      "bedroom windows closed at night",
+      "vulnerable neighbours",
+    ],
+  },
+  {
     url: "https://www.ofgem.gov.uk/information-consumers/check-if-you-can-get-payment-power-cut",
     phrases: ["12 hours", "£100", "network operator"],
   },

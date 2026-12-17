@@ -64,6 +64,8 @@ beforeEach(async () => {
     "npg",
     "defra_aq",
     "met_office",
+    "ukhsa_cold",
+    "ukhsa_heat",
   ])
     await recordSuccess(db, source);
   await db.query("UPDATE feed_health SET last_success_at = $1", [
@@ -112,6 +114,7 @@ describe("/status summary", () => {
         "",
         "🌦 Weather: no Met Office warnings.",
         "🗺 Met Office warnings map: https://weather.metoffice.gov.uk/warnings-and-advice/uk-warnings",
+        "🥶 Cold-health alert (UKHSA): none.",
         // Polled every 2 minutes: the next poll (13:59) is already due, so no time is promised.
         "🕒 Updated 13:57",
         "",

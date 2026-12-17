@@ -43,6 +43,14 @@ const STATUSES: Record<string, HealthAlertLevel | null> = {
   Red: "red",
 };
 
+/** The core alerting seasons, as UK dates (MM-DD): cold 1 Nov – 31 Mar, heat 1 Jun – 30 Sep. */
+export function inSeason(kind: HealthAlertKind, today: string): boolean {
+  const day = today.slice(5);
+  return kind === "cold"
+    ? day >= "11-01" || day <= "03-31"
+    : day >= "06-01" && day <= "09-30";
+}
+
 export function isHealthAlertLevel(s: string): s is HealthAlertLevel {
   return s === "yellow" || s === "amber" || s === "red";
 }

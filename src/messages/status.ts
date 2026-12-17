@@ -31,6 +31,7 @@ export function statusMessage(s: PostcodeStatus, now: Date): string {
     [
       `🌦 Weather: ${weather(s.weather, now)}`,
       `🗺 Met Office warnings map: ${WARNINGS_URL}`,
+      ...healthLines(s.health, now),
       updated(f.weatherCheckedAt, "", f.nextWeatherCheckAt, now),
     ],
     !s.power.feed && s.power.cuts.length === 0
@@ -75,6 +76,41 @@ function updated(
 
 function whenOrNotYet(d: Date | null, now: Date): string {
   return d ? when(d, now) : "not yet";
+}
+
+const HEALTH_ICONS = { cold: "🥶", heat: "🥵" } as const;
+const HEALTH_NAMES = {
+  cold: "Cold-health alert",
+  heat: "Heat-health alert",
+} as const;
+const LEVEL_NAMES = {
+  yellow: "🟡 Yellow",
+  amber: "🟠 Amber",
+  red: "🔴 Red",
+} as const;
+
+/** UKHSA cold and heat alerts: in their season, or out of it when one is in force. */
+function healthLines(h: PostcodeStatus["health"], now: Date): string[] {
+  if (!h) return [];
+  return (["cold", "heat"] as const).flatMap((kind) => {
+    const alerts = h.alerts.filter((a) => a.alert === kind);
+    const feed = h[kind];
+    if (alerts.length === 0 && !feed.inSeason) return [];
+    const head = `${HEALTH_ICONS[kind]} ${HEALTH_NAMES[kind]} (UKHSA): `;
+    if (alerts.length === 0)
+      return [
+        head +
+          (feed.feedOk ? "none." : "no data right now (UKHSA not responding)."),
+      ];
+    const a = alerts[0]!;
+    const from =
+      a.validFrom.getTime() > now.getTime()
+        ? `from ${when(a.validFrom, now)} `
+        : "";
+    return [
+      `${head}${LEVEL_NAMES[a.level]}, ${from}until ${when(a.validTo, now)}.`,
+    ];
+  });
 }
 
 function weather(w: PostcodeStatus["weather"], now: Date): string {

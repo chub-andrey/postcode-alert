@@ -68,7 +68,7 @@ export function linkCheckMessage(pages: number, problems: string[]): string {
     return `🔗 Monthly text check: all ${pages} official pages behind the advice texts open, and every key phrase is still there.`;
   }
   return [
-    `⚠️ Monthly text check: ${problems.length} of ${pages} official pages changed or did not open. Check the texts in src/messages/advice.ts against them:`,
+    `⚠️ Monthly text check: ${problems.length} of ${pages} official pages changed or did not open. Check the texts in src/messages/ (advice.ts, health-alerts.ts) against them:`,
     ...problems.map((p) => `• ${p}`),
   ].join("\n");
 }
