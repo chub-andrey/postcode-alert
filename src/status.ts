@@ -11,6 +11,14 @@ import { SOURCE as NGED_SOURCE } from "./ingest/nged-power-cuts.js";
 import { staleMs } from "./feeds.js";
 import { type FloodHistory, floodHistoryFor } from "./history/flood-history.js";
 import { networkOperatorFor } from "./network-areas.js";
+import {
+  type ActiveHealthAlert,
+  healthAlertsFor,
+} from "./notify/health-alerts.js";
+import {
+  inSeason,
+  SOURCES as UKHSA_SOURCES,
+} from "./ingest/ukhsa-health-alerts.js";
 import { type HomeRisk, homeRiskFor } from "./home-risk.js";
 import { OTHER_OPERATORS, POWER_OPERATORS } from "./power-operators.js";
 import type { RadioTip } from "./radio/radio.js";
@@ -81,6 +89,12 @@ export interface PostcodeStatus {
     dataAsOf: Date | null;
   };
   weather: { feedOk: boolean; warnings: ActiveWeather[] };
+  /** UKHSA cold and heat health alerts (England only); null elsewhere. */
+  health: {
+    cold: { feedOk: boolean; inSeason: boolean };
+    heat: { feedOk: boolean; inSeason: boolean };
+    alerts: ActiveHealthAlert[];
+  } | null;
   /** issuedAt: when Defra issued the forecast we hold. */
   air: { feedOk: boolean; days: AirDayNow[]; issuedAt: Date | null };
   radio: RadioTip | null;
@@ -223,6 +237,20 @@ export async function postcodeStatus(
       feedOk: ok(WEATHER_SOURCE),
       warnings: await weatherWarningsFor(db, subscriptionId, now),
     },
+    health:
+      s.country === "England"
+        ? {
+            cold: {
+              feedOk: ok(UKHSA_SOURCES.cold),
+              inSeason: inSeason("cold", today),
+            },
+            heat: {
+              feedOk: ok(UKHSA_SOURCES.heat),
+              inSeason: inSeason("heat", today),
+            },
+            alerts: await healthAlertsFor(db, subscriptionId, now),
+          }
+        : null,
     air: {
       feedOk: ok(AQ_SOURCE) && days.length > 0,
       days,

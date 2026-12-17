@@ -142,7 +142,7 @@ describe("monthlyLinkCheck", () => {
     expect(sent).toEqual([
       `🔗 Monthly text check: all ${ADVICE_SOURCES.length} official pages behind the advice texts open, and every key phrase is still there.`,
       [
-        `⚠️ Monthly text check: 1 of ${ADVICE_SOURCES.length} official pages changed or did not open. Check the texts in src/messages/advice.ts against them:`,
+        `⚠️ Monthly text check: 1 of ${ADVICE_SOURCES.length} official pages changed or did not open. Check the texts in src/messages/ (advice.ts, health-alerts.ts) against them:`,
         `• HTTP 404: ${broken}`,
       ].join("\n"),
     ]);

@@ -13,6 +13,9 @@ import {
   healthAlertsFor,
   notifyHealthAlerts,
 } from "../src/notify/health-alerts.js";
+import { inSeason } from "../src/ingest/ukhsa-health-alerts.js";
+import { statusMessage } from "../src/messages/status.js";
+import { postcodeStatus } from "../src/status.js";
 import { freshTestDb } from "./helpers/test-db.js";
 
 const fixture = (name: string) =>
@@ -374,5 +377,64 @@ describe("notifyHealthAlerts", () => {
       "SELECT 1 FROM events WHERE source = 'ukhsa_cold' AND status = 'active'",
     );
     expect(active.rowCount).toBe(1);
+  });
+});
+
+describe("/status", () => {
+  async function statusOf(chat: string, now: Date) {
+    const ids = await db.query<{ sub: string; user_id: string }>(
+      `SELECT s.id AS sub, u.id AS user_id FROM subscriptions s JOIN users u ON u.id = s.user_id
+       WHERE u.channel_user_id = $1`,
+      [chat],
+    );
+    const row = ids.rows[0]!;
+    const status = await postcodeStatus(db, row.sub, row.user_id, now);
+    return statusMessage(status!, now).split("\n");
+  }
+
+  it("shows a yellow alert, which is not sent as a message", async () => {
+    const me = await person([LONDON]);
+    await round({ status: "Yellow" });
+    await pollHealthAlerts(
+      db,
+      "heat",
+      ukhsa(null, { kind: "heat" }).fetchFn,
+      JAN_4,
+    );
+    const lines = await statusOf(me, JAN_4);
+    expect(lines).toContain(
+      "🥶 Cold-health alert (UKHSA): 🟡 Yellow, from 09:00 tomorrow until 09:00 Sat 9 Jan.",
+    );
+    // Heat is out of season and quiet: no line.
+    expect(lines.some((l) => l.startsWith("🥵"))).toBe(false);
+  });
+
+  it("says none in season, says when UKHSA is not responding, and leaves out Wales", async () => {
+    const me = await person([LONDON]);
+    const wales = await person([
+      { postcode: "CF10 1AA", country: "Wales", region: null },
+    ]);
+    expect(await statusOf(me, JAN_4)).toContain(
+      "🥶 Cold-health alert (UKHSA): no data right now (UKHSA not responding).",
+    );
+    // Feed health is stamped with the real clock: move it to just before "now".
+    await round(null);
+    await db.query("UPDATE feed_health SET last_success_at = $1", [
+      new Date(JAN_4.getTime() - 60_000),
+    ]);
+    expect(await statusOf(me, JAN_4)).toContain(
+      "🥶 Cold-health alert (UKHSA): none.",
+    );
+    expect((await statusOf(wales, JAN_4)).some((l) => l.startsWith("🥶"))).toBe(
+      false,
+    );
+  });
+
+  it("knows the seasons", () => {
+    expect(inSeason("cold", "2026-11-01")).toBe(true);
+    expect(inSeason("cold", "2027-03-31")).toBe(true);
+    expect(inSeason("cold", "2027-04-01")).toBe(false);
+    expect(inSeason("heat", "2027-06-01")).toBe(true);
+    expect(inSeason("heat", "2027-10-01")).toBe(false);
   });
 });
