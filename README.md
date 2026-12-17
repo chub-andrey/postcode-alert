@@ -70,6 +70,8 @@ The bot sets its own description, about text and command menu on start. It also 
 
 ### Emergency radio
 
+When a postcode is in or near a flood area, its card says which ("in" only when the postcode's own point is inside the area, otherwise "near"), links to GOV.UK's long-term flood risk check, and comes with a close-up map of the nearest area around the postcode, so its edge can be seen.
+
 Each postcode card, `/status`, power cut alerts and Severe Flood Warnings name the local BBC station to tune to if the internet or power goes down, with its FM frequency. The station comes from the place postcodes.io gives (county or district, see `src/radio/stations.ts`); the frequency is that station's transmitter with the strongest signal at the postcode, from Ofcom's transmitter list saved in `src/radio/transmitters.ts`. Run `npm run radio:check` about once a month to compare it with Ofcom's current list, and `npm run radio:check -- --write` to update it. Contains Ofcom data © Ofcom, under the Open Government Licence.
 
 ### What to do

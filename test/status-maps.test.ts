@@ -6,7 +6,9 @@ import { saveFloodArea } from "../src/flood-relevance.js";
 import type { AreaGeometry } from "../src/ingest/ea-flood-areas.js";
 import { syncEvents } from "../src/ingest/sync-events.js";
 import type { TileSource } from "../src/map/render.js";
-import { statusMaps } from "../src/map/status-maps.js";
+import { floodAreaCardMap, statusMaps } from "../src/map/status-maps.js";
+import { boxAround, fitZoom } from "../src/map/render.js";
+import { floodPointInside } from "../src/flood-relevance.js";
 import { freshTestDb } from "./helpers/test-db.js";
 
 // /status sends maps only when something is going on: the most serious flood warning or
@@ -184,5 +186,34 @@ describe("/status with maps", () => {
     await flood("flood_warning");
     const status = await new BotLogic(db, { now: () => NOON }).status(chat);
     expect(status.images).toEqual([]);
+  });
+});
+
+describe("the map on the postcode card", () => {
+  it("shows the nearest flood area close up, even when nothing is in force", async () => {
+    const map = await floodAreaCardMap(db, subId, "warning", tiles);
+    expect(map!.caption).toBe(
+      "🗺 <b>Flood warning area: Test river at Edge</b> (shaded). 📍 Home · ED1 1GE.",
+    );
+    expect((await sharp(map!.png).metadata()).width).toBe(800);
+    expect(await floodAreaCardMap(db, subId, "alert", tiles)).toBeNull();
+  });
+
+  it("zooms to the ground around the postcode, not the whole area", () => {
+    // 700 m each way fits at a closer zoom than the whole 4 km test area would.
+    expect(fitZoom(boxAround(HOME, 700))).toBeGreaterThan(
+      fitZoom([
+        { lat: 51.98, lon: -1.02 },
+        { lat: 52.02, lon: -0.98 },
+      ]),
+    );
+  });
+
+  it("tells a point inside an area from one only near it", async () => {
+    expect(await floodPointInside(db, subId, "warning")).toBe(true);
+    await db.query(
+      "UPDATE subscriptions SET location = ST_MakePoint(-0.9795, 52.0)::geography",
+    );
+    expect(await floodPointInside(db, subId, "warning")).toBe(false);
   });
 });

@@ -10,6 +10,7 @@ import {
   vi,
 } from "vitest";
 import { BotLogic, type PendingPostcodes } from "../src/bot/logic.js";
+import { text } from "../src/messages/bot.js";
 import { syncEvents } from "../src/ingest/sync-events.js";
 import type { PostcodeLookup } from "../src/postcodes-io.js";
 import { freshTestDb } from "./helpers/test-db.js";
@@ -87,7 +88,8 @@ describe("BotLogic", () => {
       [
         "<b>✅ Added: Home · SW1A 1AA</b>",
         "",
-        "🌊 <b>Homes here can flood.</b> You'll get flood alerts for Tidal Thames at Westminster.",
+        // SW1A 1AA's own point is 27 m outside the area: near it, not in it.
+        "🌊 <b>Near a flood warning area.</b> Your postcode's spot is just outside it, but homes nearby may be in it. You'll get flood alerts for Tidal Thames at Westminster.",
         "Nothing in force now.",
         "",
         "💨 Air pollution: no forecast yet. I'll tell you if it's forecast to be High.",
@@ -97,6 +99,7 @@ describe("BotLogic", () => {
         "",
         "<blockquote><b>Worth knowing</b>",
         '• <a href="https://www.gov.uk/sign-up-for-flood-warnings">Sign up for free official flood warnings</a> by phone, text or email',
+        '• <a href="https://www.gov.uk/check-long-term-flood-risk">Check the long-term flood risk</a> for your street',
         '• <a href="https://www.gov.uk/prepare-for-flooding">Get ready for a flood</a>',
         '🏠 <b>Flood insurance hard to get?</b> <a href="https://www.floodre.co.uk/find-an-insurer/">Flood Re</a> helps insurers offer lower-cost cover for many homes built before 2009.',
         "🕘 Past floods: no Flood Warnings for this area since 2006. <i>(Environment Agency records)</i>",
@@ -160,6 +163,19 @@ describe("BotLogic", () => {
     const text = (await logic.support("8")).text;
     expect(text).not.toContain("Help after a flood");
     expect(text).toContain("⚡ Power cuts");
+  });
+
+  it("says 'in' only when the postcode's own point is inside the area", () => {
+    const card = (kind: "in_warning_area" | "in_alert_area", inside: boolean) =>
+      text.added("Home", "WR5 3UU", kind, ["River X"], [], inside);
+    expect(card("in_warning_area", true)).toContain("Homes here can flood.");
+    expect(card("in_alert_area", true)).toContain(
+      "You're in a wide flood alert area.",
+    );
+    expect(card("in_alert_area", false)).toContain(
+      "<b>Near a flood alert area.</b> Your postcode's spot is just outside it.",
+    );
+    expect(card("in_alert_area", false)).not.toContain("You're in");
   });
 
   it("escapes a name that looks like HTML, so Telegram shows it as typed", async () => {
