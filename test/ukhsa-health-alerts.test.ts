@@ -297,7 +297,7 @@ describe("notifyHealthAlerts", () => {
       /^<b>🔺 Raised from Amber to Red: cold-health alert, Home<\/b>\nLondon · SW1A 1AA/,
     );
     expect(red.box.sent[0]!.text).toContain(
-      "🔴 Red: a significant risk to life",
+      "\nA significant risk to life, even for healthy people.\n",
     );
     const lowered = await round({ status: "Yellow" });
     expect(lowered.box.sent[0]!.text).toMatch(

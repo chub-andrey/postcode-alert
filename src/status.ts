@@ -252,7 +252,8 @@ export async function postcodeStatus(
           }
         : null,
     air: {
-      feedOk: ok(AQ_SOURCE) && days.length > 0,
+      // A working feed with no forecast for here is "no forecast yet", not Defra's fault.
+      feedOk: ok(AQ_SOURCE),
       days,
       issuedAt: point?.issued_at ?? null,
     },

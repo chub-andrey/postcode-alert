@@ -3,6 +3,7 @@ import type pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { recordFailure, recordSuccess } from "../src/ingest/feed-health.js";
 import { checkFeeds } from "../src/maintainer/feed-alerts.js";
+import { feedDownMessage } from "../src/messages/maintainer.js";
 import { checkFloodOutlines } from "../src/maintainer/flood-outlines.js";
 import { problemReporter } from "../src/maintainer/problems.js";
 import {
@@ -92,6 +93,14 @@ describe("checkFeeds", () => {
     expect(box.sent[1]).toBe(
       "<b>✅ Feed working again: National Grid Electricity Distribution power cuts</b>\nReported down 25 min ago.",
     );
+  });
+
+  it("does not say 'last worked never' for a feed that has not worked yet", () => {
+    const text = feedDownMessage("UK Power Networks", null, 3, "HTTP 503", NOW);
+    expect(text).toContain(
+      "3 failures in a row · no success since the bot started",
+    );
+    expect(text).not.toContain("never");
   });
 
   it("reports a feed that has gone quiet without failing", async () => {

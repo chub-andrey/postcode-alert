@@ -149,7 +149,7 @@ describe("notifyPowerCuts", () => {
         text: [
           "<b>✅ Power should be back: Home</b>",
           "B37 7JL",
-          "The power cut no longer lists your postcode. If you still have no power, call 105.",
+          "The power cut no longer lists your postcode. If you still have no power, call <b>105</b>.",
           "",
           // Reported 09:10 yesterday: over 12 hours.
           '💷 <b>Off for 12 hours or more?</b> Your network operator may owe you <b>£100</b> (homes), plus £45 for each further 12 hours. Different amounts apply in big storms. Payment should come without a claim; if it hasn\'t come within a few months, contact your network operator. <a href="https://www.ofgem.gov.uk/information-consumers/check-if-you-can-get-payment-power-cut">Details</a>',

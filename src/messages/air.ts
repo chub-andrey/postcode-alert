@@ -60,15 +60,7 @@ export function airMessage(
       : change === "lowered"
         ? `🔻 Air pollution lowered to ${BAND_NAMES[worst]}: ${label}`
         : `💨 ${BAND_NAMES[worst]} air pollution: ${label}`;
-  return [
-    b(heading),
-    second,
-    "Try to cut your exposure, especially if you have symptoms.",
-    "",
-    AIR_ADVICE,
-    "",
-    source,
-  ].join("\n");
+  return [b(heading), second, "", AIR_ADVICE, "", source].join("\n");
 }
 
 /** The postcode card's air quality line. */

@@ -329,6 +329,17 @@ describe("/status summary, more cases", () => {
     );
   });
 
+  it("does not blame Defra when it works but has no forecast for here", async () => {
+    await db.query("TRUNCATE aq_points");
+    const { userId, ids } = await subscribe();
+    const text = statusMessage(
+      (await postcodeStatus(db, ids[0]!, userId, NOW))!,
+      NOW,
+    );
+    expect(text).toContain("⚪ Air: no forecast yet");
+    expect(text).not.toContain("Defra not responding");
+  });
+
   it("says when the air pollution feed is not working", async () => {
     const { userId, ids } = await subscribe();
     await recordFailure(db, "defra_aq", new Error("timed out"));
