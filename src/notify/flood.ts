@@ -20,10 +20,13 @@ import {
   withTimeout,
 } from "../map/render.js";
 import { riverLevelFor } from "../river-levels.js";
+import { roadsThroughFloodArea } from "../flood-roads.js";
+import type { RoadSource } from "../ingest/osm-roads.js";
 import {
   type FloodItem,
   type FloodSeverity,
   floodMapCaption,
+  floodRoadsMessage,
   floodMessage,
   freshestItem,
   isFloodSeverity,
@@ -45,6 +48,8 @@ export interface NotifyOptions {
   fetchFn?: Fetch;
   /** Map tiles for a picture of the area after new or raised alerts; none, no picture. */
   tiles?: TileSource;
+  /** Roads near a point, to name those running through the area; none, no roads message. */
+  roads?: RoadSource;
 }
 
 /** A map that takes longer than this is skipped: the alert has already gone. */
@@ -179,6 +184,8 @@ export async function notifyFloods(
     const channel = options.channels[first.channel];
     if (fresh && options.tiles && channel?.sendImage)
       await sendFloodMap(db, channel, first, fresh, options.tiles);
+    if (fresh && options.roads && channel)
+      await sendFloodRoads(db, channel, first, fresh, options.roads);
   }
   return result;
 }
@@ -221,6 +228,32 @@ async function sendFloodMap(
   } catch (err) {
     console.warn(
       `Flood map for subscription ${row.subscription_id} not sent:`,
+      err,
+    );
+  }
+}
+
+/**
+ * After the alert (and map): the roads near the person that run through the area. Extra,
+ * never needed: any failure is logged and nothing else happens.
+ */
+async function sendFloodRoads(
+  db: pg.ClientBase,
+  channel: Channel,
+  row: DueRow,
+  item: FloodItem,
+  roads: RoadSource,
+): Promise<void> {
+  try {
+    const names = await withTimeout(
+      roadsThroughFloodArea(db, row.subscription_id, item.areaId, roads),
+      MAP_TIMEOUT_MS,
+    );
+    if (names.length > 0)
+      await channel.send(row.channel_user_id, floodRoadsMessage(item, names));
+  } catch (err) {
+    console.warn(
+      `Flood roads for subscription ${row.subscription_id} not sent:`,
       err,
     );
   }

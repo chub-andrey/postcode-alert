@@ -14,6 +14,7 @@ Add the postcodes you care about (home, parents, work) and get only the alerts t
 - Unplanned and planned power cuts from network operators
 - High air pollution forecasts from DEFRA
 - What to do, who to call and which local BBC radio station to tune in to
+- After a new or raised flood alert, the roads within 1.5 km that run through the flood area, as they may flood or be closed and cut people off. Roads © OpenStreetMap contributors, from the public Overpass API, asked once per person and alert and kept a day; a public launch will need a hosted or own copy of the road data.
 - A map of the flood area with your postcode (or home) pinned, after a new flood alert, and in /status whenever a flood or Met Office warning is in force there. Map data © OpenStreetMap contributors, tiles from tile.openstreetmap.org under the [OSM tile usage policy](https://operations.osmfoundation.org/policies/tiles/); a public launch will move to a tile provider or our own tiles.
 
 ## Principles
