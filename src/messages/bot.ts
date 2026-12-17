@@ -36,7 +36,8 @@ export const HOME_BUTTON_TEXT = "Is this really about my house?";
 export const text = {
   welcome:
     "Hello! I send alerts about emergencies that affect your postcodes: floods, severe weather, power cuts and air pollution.\n\n" +
-    "Send me a postcode to start, e.g. SW1A 1AA.",
+    "Send me a postcode to start, e.g. SW1A 1AA.\n\n" +
+    "Alerts come at any hour. To keep the night quiet, use /quiet: urgent ones (like a Severe Flood Warning) still come at once.",
   help:
     "Send a postcode to add it (up to 5). I'll ask what to call it, e.g. Home or Mum.\n\n" +
     "/status – what's happening at your postcodes now\n/support – what help you can get (power cut payments, after a flood)\n/list – your postcodes\n/home – set your home's exact spot, for postcodes on the edge of a flood area\n/quiet – quiet hours at night\n/remove – stop alerts for one postcode\n/delete – delete all your data\n\n" +

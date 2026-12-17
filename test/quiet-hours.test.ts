@@ -37,6 +37,10 @@ describe("/quiet", () => {
     );
   });
 
+  it("is named in the welcome", async () => {
+    expect((await logic().start("1")).text).toContain("use /quiet");
+  });
+
   it("asks for a postcode first from someone new", async () => {
     expect((await logic().quiet("1")).text).toMatch(/postcode/i);
   });
