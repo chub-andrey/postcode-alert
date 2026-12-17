@@ -80,6 +80,10 @@ Alerts carry short "what to do" advice from official pages (GOV.UK, Environment 
 
 Flood Alerts and Warnings include the latest reading from the Environment Agency gauge on the flood area's own river nearest the area, with its trend over the last hour and its usual range, e.g. "📏 River Severn at Diglis: 3.10 m and rising, above its usual 0.55–2.80 m, reading at 22:51." The gauge is looked up once a month per area and the reading refreshed every round while a warning is in force, so a message never waits for EA. No line when the river has no EA gauge nearby (coastal areas, rivers gauged by Natural Resources Wales) or the reading is over two hours old.
 
+### Quiet hours
+
+`/quiet` shows a person's quiet hours and sets them from a few choices (22:00–07:00, 23:00–07:00, 21:00–08:00, UK time) or turns them off. In quiet hours, alerts wait until the morning; Severe Flood Warnings, red weather warnings, Emergency Alerts and a new power cut still come at once.
+
 ### Monthly check-in
 
 Someone who has had no message from the bot for 30 days (no alert, no check-in) gets a short "all quiet" note listing the postcodes still being watched, between 10:00 and 19:00 UK time and outside their quiet hours. It is skipped while any feed is down, so it never says all is quiet when the bot cannot see.

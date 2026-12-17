@@ -93,6 +93,9 @@ export function createTelegramBot(options: TelegramBotOptions): Bot {
   bot.command("home", async (ctx) =>
     send(ctx, await withLogic((l) => l.home(chatOf(ctx)))),
   );
+  bot.command("quiet", async (ctx) =>
+    send(ctx, await withLogic((l) => l.quiet(chatOf(ctx)))),
+  );
   bot.command("status", async (ctx) =>
     send(ctx, await withLogic((l) => l.status(chatOf(ctx)))),
   );
@@ -185,6 +188,7 @@ export function createTelegramBot(options: TelegramBotOptions): Bot {
         .catch(() => {});
     if (result.reply) await send(ctx, result.reply);
     await sendImages(ctx, result.images);
+    if (result.subscriptionsChanged) options.onSubscriptionsChanged();
   });
 
   bot.catch((err) => {

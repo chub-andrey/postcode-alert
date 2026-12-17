@@ -243,6 +243,13 @@ export const CHECKLIST: CheckItem[] = [
     check:
       "/support and 'What help can I get?' under an alert both show the help: power cut payments, Priority Services Register, flood help, Cold Weather Payment.",
   },
+  {
+    id: "quiet_hours",
+    section: "Status and help",
+    title: "/quiet",
+    check:
+      "/quiet shows quiet hours and what still comes at night. Pick 22:00–07:00, then Off. Old buttons do nothing when pressed again.",
+  },
   // Home spot
   {
     id: "home",

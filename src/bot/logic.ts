@@ -109,6 +109,13 @@ export interface TextResult {
 
 const CHANNEL = "telegram";
 
+/** Quiet hours offered by /quiet (UK time). */
+export const QUIET_PRESETS = [
+  ["22:00", "07:00"],
+  ["23:00", "07:00"],
+  ["21:00", "08:00"],
+] as const;
+
 export class BotLogic {
   /** In memory: fine for a test bot (a restart forgets a half-added postcode). */
   private readonly pending: PendingPostcodes;
@@ -449,6 +456,28 @@ export class BotLogic {
     };
   }
 
+  /** Quiet hours: what they are now, and buttons to change them. */
+  async quiet(chatId: string): Promise<Reply> {
+    const userId = await this.userId(chatId);
+    if (!userId) return { text: text.noPostcodes };
+    const r = await this.db.query<{ start: string | null; end: string | null }>(
+      `SELECT to_char(quiet_hours_start, 'HH24:MI') AS start,
+              to_char(quiet_hours_end, 'HH24:MI') AS end FROM users WHERE id = $1`,
+      [userId],
+    );
+    const { start, end } = r.rows[0]!;
+    return {
+      text: text.quiet(start, end),
+      buttons: [
+        QUIET_PRESETS.map(([from, to]) => ({
+          text: `${from}–${to}`,
+          data: `qh:${from}-${to}`,
+        })),
+        [{ text: text.quietOffButton, data: "qh:off" }],
+      ],
+    };
+  }
+
   /** One postcode: its summary at once. Several: buttons to pick one. */
   async status(chatId: string): Promise<Reply> {
     const subs = await this.subscriptionsOf(chatId);
@@ -538,6 +567,22 @@ export class BotLogic {
         return { edit: text.nothingToDelete, subscriptionsChanged: false };
       await deleteUser(this.db, userId);
       return { edit: text.deleted, subscriptionsChanged: true };
+    }
+    const qh = /^qh:(?:(off)|(\d\d:\d\d)-(\d\d:\d\d))$/.exec(data);
+    if (qh) {
+      if (!userId)
+        return { edit: text.alreadyGone, subscriptionsChanged: false };
+      const preset = QUIET_PRESETS.find(([f, t]) => f === qh[2] && t === qh[3]);
+      if (!qh[1] && !preset) return none; // only the offered times
+      await this.db.query(
+        "UPDATE users SET quiet_hours_start = $2, quiet_hours_end = $3 WHERE id = $1",
+        [userId, preset?.[0] ?? null, preset?.[1] ?? null],
+      );
+      return {
+        edit: preset ? text.quietSet(preset[0], preset[1]) : text.quietOff,
+        // Alerts held for quiet hours may be due now.
+        subscriptionsChanged: true,
+      };
     }
     if (data === "del:no")
       return { edit: text.cancelled, subscriptionsChanged: false };
