@@ -17,6 +17,8 @@ import {
 } from "../ingest/poll-met-office.js";
 import { SOURCE as WEATHER_SOURCE } from "../ingest/met-office-warnings.js";
 import { notifyWeather } from "../notify/weather.js";
+import { notifyEmergencyAlerts } from "../notify/emergency.js";
+import { pollGovAlerts } from "../ingest/poll-gov-alerts.js";
 import { notifyCheckIns } from "../notify/checkin.js";
 import { FEEDS } from "../feeds.js";
 import { osmTiles } from "../map/render.js";
@@ -157,6 +159,7 @@ async function sendDue(): Promise<void> {
   const client = await pool.connect();
   try {
     for (const [what, notify] of [
+      ["Emergency Alerts", notifyEmergencyAlerts],
       ["Flood messages", notifyFloods],
       ["Air quality messages", notifyAirQuality],
       ["Power cut messages", notifyPowerCuts],
@@ -200,6 +203,12 @@ async function round(): Promise<void> {
       result.ok
         ? `${clock()}  EA floods: OK, ${result.changes.length} warnings tracked`
         : `${clock()}  EA floods: FAILED (${result.error})`,
+    );
+    const alerts = await pollGovAlerts(client);
+    console.log(
+      alerts.ok
+        ? `${clock()}  Emergency Alerts: OK, ${alerts.changes.filter((c) => c.kind !== "ended").length} in force`
+        : `${clock()}  Emergency Alerts: FAILED (${alerts.error})`,
     );
     await Promise.race([
       inBackground("river levels", async (c) => {
