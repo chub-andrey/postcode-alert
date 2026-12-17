@@ -70,8 +70,11 @@ export function airCardLine(
   if (!point || !point.today) {
     return "💨 Air pollution: no forecast yet. I'll tell you if it's forecast to be High.";
   }
-  const km = Math.max(1, Math.round(point.metres / 1000));
-  return `💨 Air pollution today: ${BAND_NAMES[point.today.band]} (${point.today.index} out of 10). Forecast for ${esc(placeName(point.name))}, ${km} km away. I'll tell you if it's forecast to be High.`;
+  const away =
+    point.metres < 1000
+      ? "under 1 km away"
+      : `${Math.round(point.metres / 1000)} km away`;
+  return `💨 Air pollution today: ${BAND_NAMES[point.today.band]} (${point.today.index} out of 10). Forecast for ${esc(placeName(point.name))}, ${away}. I'll tell you if it's forecast to be High.`;
 }
 
 /** "SHREWSBURY (SHROPSHIRE)" → "Shrewsbury (Shropshire)". */
