@@ -1,5 +1,6 @@
 // Messages to the maintainer (not to users): plain English, short, what to look at first.
 
+import type { Metrics } from "../metrics.js";
 import { when } from "./power.js";
 
 export function feedDownMessage(
@@ -70,5 +71,75 @@ export function linkCheckMessage(pages: number, problems: string[]): string {
   return [
     `⚠️ Monthly text check: ${problems.length} of ${pages} official pages changed or did not open. Check the texts in src/messages/ (advice.ts, health-alerts.ts) against them:`,
     ...problems.map((p) => `• ${p}`),
+  ].join("\n");
+}
+
+const KIND_NAMES: Record<Metrics["sent"][number]["kind"], string> = {
+  flood: "floods",
+  weather: "Met Office warnings",
+  power_cut: "power cuts",
+  air_quality: "air pollution",
+  emergency_alert: "Emergency Alerts",
+  cold_health: "cold-health alerts",
+  heat_health: "heat-health alerts",
+  check_in: "monthly check-ins",
+};
+
+function dayName(day: string): string {
+  return new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+}
+
+function percent(part: number, whole: number): string {
+  if (whole === 0) return "0%";
+  const p = (100 * part) / whole;
+  return p >= 99.95 || p === 0 ? `${Math.round(p)}%` : `${p.toFixed(1)}%`;
+}
+
+/** The weekly numbers for the maintainer (and /stats). */
+export function metricsMessage(m: Metrics): string {
+  const sentTotal = m.sent.reduce((n, r) => n + r.count, 0);
+  const byKind = new Map<string, number>();
+  const byChannel = new Map<string, number>();
+  for (const r of m.sent) {
+    byKind.set(
+      KIND_NAMES[r.kind],
+      (byKind.get(KIND_NAMES[r.kind]) ?? 0) + r.count,
+    );
+    byChannel.set(r.channel, (byChannel.get(r.channel) ?? 0) + r.count);
+  }
+  const list = (map: Map<string, number>) =>
+    [...map].map(([k, n]) => `${k} ${n}`).join(", ");
+
+  const troubled = m.feeds.filter((f) => f.failed > 0 || f.ok === 0);
+  const fine = m.feeds.length - troubled.length;
+  const running = Math.min(m.rounds.made, m.rounds.expected);
+
+  return [
+    `📊 Week ${dayName(m.from)} – ${dayName(m.to)}`,
+    "",
+    `👥 People: ${m.users.active} receiving alerts, ${m.users.joined} joined this week, ${m.users.blocked} blocked the bot in all.`,
+    `📍 Postcodes: ${m.postcodes.total}` +
+      (m.postcodes.total > 0
+        ? ` (${m.postcodes.byCountry.map((c) => `${c.country} ${c.count}`).join(", ")}).`
+        : "."),
+    `✉️ Messages sent: ${sentTotal}` +
+      (sentTotal > 0
+        ? `: ${list(byKind)}. By channel: ${list(byChannel)}.`
+        : "."),
+    "",
+    `🤖 Bot running: about ${percent(running, m.rounds.expected)} of the week (${running} of ${m.rounds.expected} rounds).`,
+    ...troubled.map((f) =>
+      f.ok + f.failed === 0
+        ? `⚠️ ${f.name}: not polled at all.`
+        : `⚠️ ${f.name}: ${percent(f.ok, f.ok + f.failed)} of polls worked (${f.failed} of ${f.ok + f.failed} failed).`,
+    ),
+    troubled.length === 0
+      ? `✅ All ${fine} feeds: every poll worked.`
+      : `✅ Other ${fine} feeds: every poll worked.`,
   ].join("\n");
 }

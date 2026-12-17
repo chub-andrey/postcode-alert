@@ -113,6 +113,7 @@ export async function notifyWeather(
       db,
       options.channels,
       row,
+      "weather",
       weatherMessage(row, decision, now),
       decision.kind === "new" || decision.kind === "updated"
         ? HELP_BUTTON

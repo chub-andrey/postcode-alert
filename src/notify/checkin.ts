@@ -72,6 +72,7 @@ export async function notifyCheckIns(
       db,
       options.channels,
       row,
+      "check_in",
       checkInMessage(row.postcodes),
     );
     result[outcome === "sent" ? "sent" : "failed"]++;

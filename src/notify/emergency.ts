@@ -79,7 +79,10 @@ export async function notifyEmergencyAlerts(
       },
       now,
     );
-    if ((await sendTo(db, options.channels, first, text)) !== "sent") {
+    if (
+      (await sendTo(db, options.channels, first, "emergency_alert", text)) !==
+      "sent"
+    ) {
       result.failed++;
       continue;
     }

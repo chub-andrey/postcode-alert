@@ -1,0 +1,251 @@
+import type pg from "pg";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { Channel } from "../src/channels/channel.js";
+import { RecipientGoneError } from "../src/channels/channel.js";
+import { FEEDS } from "../src/feeds.js";
+import { recordFailure, recordSuccess } from "../src/ingest/feed-health.js";
+import { weeklyMetricsReport } from "../src/maintainer/weekly.js";
+import { metricsMessage } from "../src/messages/maintainer.js";
+import { type Metrics, ukDate, weekMetrics } from "../src/metrics.js";
+import { sendTo } from "../src/notify/send.js";
+import { freshTestDb } from "./helpers/test-db.js";
+
+let db: pg.Client;
+
+beforeAll(async () => {
+  db = await freshTestDb("metrics");
+});
+
+afterAll(async () => {
+  await db?.end();
+});
+
+beforeEach(async () => {
+  await db.query(
+    "TRUNCATE users, sent_messages, feed_poll_days, maintenance_runs CASCADE",
+  );
+});
+
+// Thursday 17 Dec 2026, 10:00 UK: the week counted is Thu 10 – Wed 16 Dec.
+const NOW = new Date("2026-12-17T10:00:00Z");
+
+async function person(
+  joined: string,
+  postcodes: [string, string | null][],
+  blocked = false,
+): Promise<string> {
+  const user = await db.query<{ id: string }>(
+    `INSERT INTO users (channel, channel_user_id, created_at, blocked_at)
+     VALUES ('telegram', $1, $2, $3) RETURNING id`,
+    [`chat-${Math.random()}`, joined, blocked ? joined : null],
+  );
+  for (const [i, [postcode, country]] of postcodes.entries()) {
+    await db.query(
+      `INSERT INTO subscriptions (user_id, postcode, label, location, district, country)
+       VALUES ($1, $2, $3, ST_MakePoint(-0.14, 51.5)::geography, split_part($2, ' ', 1), $4)`,
+      [user.rows[0]!.id, postcode, `Place ${i}`, country],
+    );
+  }
+  return user.rows[0]!.id;
+}
+
+async function sent(kind: string, at: string, channel = "telegram") {
+  await db.query(
+    "INSERT INTO sent_messages (kind, channel, sent_at) VALUES ($1, $2, $3)",
+    [kind, channel, at],
+  );
+}
+
+async function polls(source: string, day: string, ok: number, failed = 0) {
+  await db.query(
+    "INSERT INTO feed_poll_days (source, day, ok, failed) VALUES ($1, $2, $3, $4)",
+    [source, day, ok, failed],
+  );
+}
+
+describe("counting", () => {
+  it("counts each poll of a feed for today, worked or failed", async () => {
+    await recordSuccess(db, "ea_flood");
+    await recordSuccess(db, "ea_flood");
+    await recordFailure(db, "ea_flood", new Error("HTTP 503"));
+    const rows = await db.query(
+      "SELECT source, day::text, ok, failed FROM feed_poll_days",
+    );
+    expect(rows.rows).toEqual([
+      { source: "ea_flood", day: ukDate(new Date()), ok: 2, failed: 1 },
+    ]);
+  });
+
+  it("counts a message only when it was sent, with no link to the person", async () => {
+    const channel: Channel = {
+      name: "test",
+      async send(to) {
+        if (to === "gone") throw new RecipientGoneError("blocked");
+      },
+    };
+    const channels = { telegram: channel };
+    await sendTo(
+      db,
+      channels,
+      { channel: "telegram", channel_user_id: "1" },
+      "cold_health",
+      "Cold",
+    );
+    await sendTo(
+      db,
+      channels,
+      { channel: "telegram", channel_user_id: "gone" },
+      "flood",
+      "Flood",
+    );
+    await sendTo(
+      db,
+      channels,
+      { channel: "whatsapp", channel_user_id: "1" },
+      "flood",
+      "No such channel",
+    );
+    const rows = await db.query("SELECT * FROM sent_messages");
+    expect(rows.rows.map(({ kind, channel }) => ({ kind, channel }))).toEqual([
+      { kind: "cold_health", channel: "telegram" },
+    ]);
+    expect(Object.keys(rows.rows[0]!).sort()).toEqual([
+      "channel",
+      "kind",
+      "sent_at",
+    ]);
+  });
+});
+
+describe("weekMetrics", () => {
+  it("counts the 7 whole UK days before today", async () => {
+    await person("2026-11-01T12:00:00Z", [
+      ["SW1A 1AA", "England"],
+      ["CF10 1AA", "Wales"],
+    ]);
+    // Joined at 00:30 UK on Thursday 10 Dec: inside the week.
+    await person("2026-12-10T00:30:00Z", [["LS1 3EX", "England"]]);
+    // Joined today: next week's number.
+    await person("2026-12-17T08:00:00Z", [["EH1 1YZ", "Scotland"]]);
+    await person(
+      "2026-12-12T08:00:00Z",
+      [["BT1 5GS", "Northern Ireland"]],
+      true,
+    );
+    await person("2026-12-12T08:00:00Z", []);
+
+    await sent("flood", "2026-12-09T23:59:00Z"); // Wed 9 Dec: the week before
+    await sent("flood", "2026-12-10T00:01:00Z");
+    await sent("flood", "2026-12-12T07:00:00Z");
+    await sent("power_cut", "2026-12-16T23:59:00Z");
+    await sent("flood", "2026-12-17T00:01:00Z"); // today
+
+    for (let d = 10; d <= 16; d++) await polls("ea_flood", `2026-12-${d}`, 288);
+    await polls("ukpn", "2026-12-14", 280, 8);
+    await polls("ukpn", "2026-12-09", 0, 288); // the week before
+
+    const m = await weekMetrics(db, NOW);
+    expect(m).toMatchObject({
+      from: "2026-12-10",
+      to: "2026-12-16",
+      // Active: has a postcode and has not blocked the bot.
+      users: { active: 3, joined: 3, blocked: 1 },
+      postcodes: {
+        total: 4,
+        byCountry: [
+          { country: "England", count: 2 },
+          { country: "Scotland", count: 1 },
+          { country: "Wales", count: 1 },
+        ],
+      },
+      sent: [
+        { kind: "flood", channel: "telegram", count: 2 },
+        { kind: "power_cut", channel: "telegram", count: 1 },
+      ],
+      rounds: { made: 2016, expected: 2016 },
+    });
+    expect(m.feeds).toHaveLength(FEEDS.length);
+    expect(m.feeds.find((f) => f.name.startsWith("UK Power Networks"))).toEqual(
+      expect.objectContaining({ ok: 280, failed: 8 }),
+    );
+  });
+});
+
+describe("metricsMessage", () => {
+  const base: Metrics = {
+    from: "2026-12-10",
+    to: "2026-12-16",
+    users: { active: 5, joined: 2, blocked: 1 },
+    postcodes: {
+      total: 7,
+      byCountry: [
+        { country: "England", count: 6 },
+        { country: "Wales", count: 1 },
+      ],
+    },
+    sent: [
+      { kind: "flood", channel: "telegram", count: 4 },
+      { kind: "power_cut", channel: "telegram", count: 3 },
+      { kind: "flood", channel: "whatsapp", count: 1 },
+    ],
+    feeds: [
+      { name: "Environment Agency flood warnings", ok: 2000, failed: 0 },
+      { name: "UK Power Networks", ok: 1990, failed: 26 },
+      { name: "Northern Powergrid", ok: 0, failed: 0 },
+      { name: "DEFRA air quality", ok: 168, failed: 0 },
+    ],
+    rounds: { made: 2000, expected: 2016 },
+  };
+
+  it("gives the numbers, and names only the feeds that had trouble", () => {
+    expect(metricsMessage(base)).toBe(
+      [
+        "📊 Week Thu 10 Dec – Wed 16 Dec",
+        "",
+        "👥 People: 5 receiving alerts, 2 joined this week, 1 blocked the bot in all.",
+        "📍 Postcodes: 7 (England 6, Wales 1).",
+        "✉️ Messages sent: 8: floods 5, power cuts 3. By channel: telegram 7, whatsapp 1.",
+        "",
+        "🤖 Bot running: about 99.2% of the week (2000 of 2016 rounds).",
+        "⚠️ UK Power Networks: 98.7% of polls worked (26 of 2016 failed).",
+        "⚠️ Northern Powergrid: not polled at all.",
+        "✅ Other 2 feeds: every poll worked.",
+      ].join("\n"),
+    );
+  });
+
+  it("says so when nothing was sent and every feed worked", () => {
+    const quiet = metricsMessage({
+      ...base,
+      sent: [],
+      feeds: base.feeds.slice(0, 1),
+      rounds: { made: 2100, expected: 2016 },
+    });
+    expect(quiet).toContain("✉️ Messages sent: 0.");
+    expect(quiet).toContain("about 100% of the week (2016 of 2016 rounds)");
+    expect(quiet).toContain("✅ All 1 feeds: every poll worked.");
+  });
+});
+
+describe("weeklyMetricsReport", () => {
+  it("sends at once the first time, then once a week", async () => {
+    const got: string[] = [];
+    const send = async (text: string) => {
+      got.push(text);
+    };
+    expect(await weeklyMetricsReport(db, send, NOW)).toBe("sent");
+    expect(got[0]).toMatch(/^📊 Week Thu 10 Dec – Wed 16 Dec/);
+    const later = (days: number) => new Date(NOW.getTime() + days * 86_400_000);
+    expect(await weeklyMetricsReport(db, send, later(6))).toBe("not_due");
+    expect(await weeklyMetricsReport(db, send, later(7))).toBe("sent");
+    expect(got[1]).toMatch(/^📊 Week Thu 17 Dec – Wed 23 Dec/);
+  });
+
+  it("tries again next round when the message did not go", async () => {
+    const failing = async () => {
+      throw new Error("Telegram down");
+    };
+    expect(await weeklyMetricsReport(db, failing, NOW)).toBe("failed");
+    expect(await weeklyMetricsReport(db, async () => {}, NOW)).toBe("sent");
+  });
+});

@@ -21,10 +21,22 @@ export function homeButton(subscriptionId: string): ChannelButton[][] {
 
 export type SendOutcome = "sent" | "failed";
 
+/** What a message was about, for the weekly numbers (sent_messages). */
+export type MessageKind =
+  | "flood"
+  | "weather"
+  | "power_cut"
+  | "air_quality"
+  | "emergency_alert"
+  | "cold_health"
+  | "heat_health"
+  | "check_in";
+
 export async function sendTo(
   db: pg.ClientBase,
   channels: Record<string, Channel>,
   to: { channel: string; channel_user_id: string },
+  kind: MessageKind,
   text: string,
   buttons?: ChannelButton[][],
 ): Promise<SendOutcome> {
@@ -38,6 +50,10 @@ export async function sendTo(
     await db.query(
       "UPDATE users SET last_pushed_at = now() WHERE channel = $1 AND channel_user_id = $2",
       [to.channel, to.channel_user_id],
+    );
+    await db.query(
+      "INSERT INTO sent_messages (kind, channel) VALUES ($1, $2)",
+      [kind, to.channel],
     );
     return "sent";
   } catch (err) {

@@ -130,6 +130,7 @@ export async function notifyHealthAlerts(
       db,
       options.channels,
       first,
+      item.alert === "cold" ? "cold_health" : "heat_health",
       text,
       item.kind === "ended" ? undefined : HELP_BUTTON,
     );

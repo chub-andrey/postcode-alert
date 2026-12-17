@@ -92,6 +92,10 @@ The postcode card and `/status` show past flood warnings for the postcode's floo
 
 With `MAINTAINER_TELEGRAM_CHAT_ID` set in `.env` (your own chat id with the bot), the bot messages you when a feed goes down (three failures in a row, or no success for longer than the feed allows) and again when it works, once each. It also reports, at most once an hour each, a crashed round, an update it could not answer, alert messages that could not be sent, postcodes.io failing, and flood warnings whose area outline could not be fetched (nobody can get those). Once a month it also compares the saved BBC transmitter list with Ofcom's and sends the result. Without it, these go to the log only.
 
+### Weekly numbers
+
+Once a week (the first time when the bot starts) the maintainer gets the numbers for the last 7 whole days: people receiving alerts, how many joined and how many blocked the bot, postcodes by country, messages sent by kind and channel, how much of the week the bot was running, and any feed whose polls failed. `/stats` sends the same in the maintainer's chat; it is not in the command menu and shows `/help` to anyone else. The counts (`sent_messages`, `feed_poll_days`) hold no link to a person: a message is stored only as its kind, channel and time.
+
 Other checks: `npm run lint`, `npm run typecheck`, `npm run format:check`. Stop the database with `npm run db:down`.
 
 ## Licence

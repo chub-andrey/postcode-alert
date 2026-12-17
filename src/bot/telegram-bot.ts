@@ -27,6 +27,10 @@ export interface TelegramBotOptions {
   onError?: (err: unknown) => void;
   /** Map tiles for /status maps. */
   tiles?: TileSource;
+  /** The maintainer's chat: only there does the hidden /stats command answer. */
+  maintainerChat?: string;
+  /** The week's numbers, as text, for /stats. */
+  stats?: () => Promise<string>;
 }
 
 export function createTelegramBot(options: TelegramBotOptions): Bot {
@@ -81,6 +85,14 @@ export function createTelegramBot(options: TelegramBotOptions): Bot {
   bot.command("status", async (ctx) =>
     send(ctx, await withLogic((l) => l.status(chatOf(ctx)))),
   );
+  // Hidden (not in the command menu): the maintainer's numbers. Anyone else gets /help.
+  bot.command("stats", async (ctx) => {
+    if (options.stats && options.maintainerChat === chatOf(ctx)) {
+      await ctx.reply(await options.stats());
+      return;
+    }
+    await send(ctx, await withLogic(async (l) => l.help()));
+  });
   bot.command("delete", async (ctx) =>
     send(ctx, await withLogic(async (l) => l.delete())),
   );
