@@ -120,6 +120,15 @@ export function freshestItem(items: FloodItem[]): FloodItem | undefined {
     .sort((a, b) => RANK[b.severity] - RANK[a.severity])[0];
 }
 
+/** After a new or raised flood alert: roads near the person that run through the area. */
+export function floodRoadsMessage(item: FloodItem, roads: string[]): string {
+  return [
+    `🚗 Roads near you that run through the ${NAMES[item.severity]} area: ${roads.join(", ")}.`,
+    "Low parts of them may flood or be closed, and could cut you off: check before you travel, and never drive through flood water.",
+    "Roads © OpenStreetMap contributors.",
+  ].join("\n");
+}
+
 /** The caption of the map sent after a new or raised flood alert. */
 export function floodMapCaption(
   item: FloodItem,

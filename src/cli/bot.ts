@@ -22,6 +22,7 @@ import { pollGovAlerts } from "../ingest/poll-gov-alerts.js";
 import { notifyCheckIns } from "../notify/checkin.js";
 import { FEEDS } from "../feeds.js";
 import { osmTiles } from "../map/render.js";
+import { osmRoads } from "../ingest/osm-roads.js";
 import { recheckHomeRisks } from "../home-risk.js";
 import { refreshRiverLevels } from "../river-levels.js";
 import { checkFeeds, type MaintainerSend } from "../maintainer/feed-alerts.js";
@@ -150,6 +151,7 @@ process.on("unhandledRejection", (err) => {
 const notifyOptions = {
   channels,
   tiles,
+  roads: osmRoads(),
   feeds: FEEDS.map((f) => f.source).filter(
     (source) => metOfficeKey || source !== "met_office",
   ),
