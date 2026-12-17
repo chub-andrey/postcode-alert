@@ -89,13 +89,13 @@ describe("BotLogic", () => {
         "<b>✅ Added: Home · SW1A 1AA</b>",
         "",
         // SW1A 1AA's own point is 27 m outside the area: near it, not in it.
-        "🌊 <b>Near a flood warning area.</b> Your postcode's spot is just outside it, but homes nearby may be in it. You'll get flood alerts for Tidal Thames at Westminster.",
+        "🌊 <b>Near a flood warning area.</b> Your postcode's spot is just outside it. You'll get flood alerts for Tidal Thames at Westminster.",
         "Nothing in force now.",
         "",
         "💨 Air pollution: no forecast yet. I'll tell you if it's forecast to be High.",
         "",
         // SW1A 1AA is 27 m from the area's edge: its own homes may be in or out.
-        "📍 <b>This postcode is on the edge of a flood area.</b> Some homes are in it, some are not. Send your home's exact spot and flood alerts will be about your house, not the whole postcode. Only that one point is kept.",
+        "📍 <b>Want flood alerts about your house, not the whole postcode?</b> The edge of a flood area runs near this postcode. Send your home's exact spot. Only that one point is kept.",
         "",
         "<blockquote><b>Worth knowing</b>",
         '• <a href="https://www.gov.uk/sign-up-for-flood-warnings">Sign up for free official flood warnings</a> by phone, text or email',
@@ -117,7 +117,7 @@ describe("BotLogic", () => {
       ],
     ]);
     expect((await logic.list("1")).text).toBe(
-      "<b>Your postcodes</b>\n• Home · SW1A 1AA: flood warning area",
+      "<b>Your postcodes</b>\n• Home · SW1A 1AA: near a flood warning area",
     );
   });
 
@@ -165,17 +165,46 @@ describe("BotLogic", () => {
     expect(text).toContain("⚡ Power cuts");
   });
 
-  it("says 'in' only when the postcode's own point is inside the area", () => {
-    const card = (kind: "in_warning_area" | "in_alert_area", inside: boolean) =>
-      text.added("Home", "WR5 3UU", kind, ["River X"], [], inside);
-    expect(card("in_warning_area", true)).toContain("Homes here can flood.");
-    expect(card("in_alert_area", true)).toContain(
+  it("says 'in' only when the postcode's own point is inside the area, and how far otherwise", () => {
+    const card = (
+      kind: "in_warning_area" | "in_alert_area",
+      metres: number,
+      areas = ["River X"],
+    ) => text.added("Home", "WR5 3UU", kind, areas, [], metres);
+    expect(card("in_warning_area", 0)).toContain("Homes here can flood.");
+    expect(card("in_alert_area", 0)).toContain(
       "You're in a wide flood alert area.",
     );
-    expect(card("in_alert_area", false)).toContain(
+    expect(card("in_alert_area", 34)).toContain(
       "<b>Near a flood alert area.</b> Your postcode's spot is just outside it.",
     );
-    expect(card("in_alert_area", false)).not.toContain("You're in");
+    expect(card("in_alert_area", 34)).not.toContain("You're in");
+    // B15 2TT: 389 m away is not "just outside".
+    expect(card("in_alert_area", 389)).toContain(
+      "Your postcode's spot is about 390 m from it.",
+    );
+    expect(card("in_warning_area", 389)).not.toContain("homes nearby");
+    expect(text.added("Home", "B1 1AA", "not_in_area")).toContain(
+      "no Environment Agency flood areas within 500 m of this postcode",
+    );
+  });
+
+  it("names at most three areas, nearest first", () => {
+    const areas = ["A", "B", "C", "D", "E"];
+    const t = text.added("Work", "YO1 9QL", "in_warning_area", areas, [], 0);
+    expect(t).toContain(
+      "You'll get flood alerts for A; B; C and 2 more areas.",
+    );
+    expect(
+      text.added(
+        "W",
+        "YO1 9QL",
+        "in_warning_area",
+        ["A", "B", "C", "D"],
+        [],
+        0,
+      ),
+    ).toContain("for A; B; C and 1 more area.");
   });
 
   it("escapes a name that looks like HTML, so Telegram shows it as typed", async () => {

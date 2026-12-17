@@ -245,14 +245,27 @@ export async function floodPointInside(
   subscriptionId: string,
   kind: FloodAreaKind,
 ): Promise<boolean> {
-  const rows = await db.query<{ inside: boolean }>(
-    `SELECT EXISTS (
-       SELECT 1 FROM flood_areas fa WHERE fa.kind = $2 AND fa.geometry IS NOT NULL
-         AND ST_Covers(fa.geometry, ${FLOOD_POINT})) AS inside
+  return (await floodPointMetres(db, subscriptionId, kind)) === 0;
+}
+
+/**
+ * How far the postcode's (or home's) own point is from the nearest flood area of this kind,
+ * in whole metres: 0 inside it, null with no area of that kind saved.
+ */
+export async function floodPointMetres(
+  db: pg.ClientBase,
+  subscriptionId: string,
+  kind: FloodAreaKind,
+): Promise<number | null> {
+  const rows = await db.query<{ metres: number | null }>(
+    `SELECT (SELECT round(min(ST_Distance(fa.geometry, ${FLOOD_POINT})))
+             FROM flood_areas fa WHERE fa.kind = $2 AND fa.geometry IS NOT NULL
+               AND ST_DWithin(fa.geometry, ${FLOOD_POINT}, ${FLOOD_BUFFER_METRES})) AS metres
      FROM subscriptions s WHERE s.id = $1`,
     [subscriptionId, kind],
   );
-  return rows.rows[0]?.inside ?? false;
+  const metres = rows.rows[0]?.metres;
+  return metres === null || metres === undefined ? null : Number(metres);
 }
 
 /** Names of the flood areas of this kind within the buffer of a subscription, nearest first. */
