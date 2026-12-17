@@ -11,6 +11,7 @@ Add the postcodes you care about (home, parents, work) and get only the alerts t
 - Emergency Alerts: the government's alerts to phones, from the [GOV.UK feed](https://www.gov.uk/alerts/feed.atom), forwarded to every postcode in the area named (nation, council, county or EA flood area), through quiet hours. Tests of the service are not forwarded.
 - Flood alerts and warnings from the Environment Agency
 - Met Office severe weather warnings
+- UKHSA Cold-Health and Heat-Health Alerts for the 9 regions of England (amber and red sent, after quiet hours; yellow shown in /status), read from the address the [UKHSA data dashboard](https://ukhsa-dashboard.data.gov.uk/weather-health-alerts) itself uses, under the Open Government Licence v3.0. Wales, Scotland and Northern Ireland have no such alerts; Met Office warnings cover them.
 - Unplanned and planned power cuts from network operators
 - High air pollution forecasts from DEFRA
 - What to do, who to call and which local BBC radio station to tune in to
