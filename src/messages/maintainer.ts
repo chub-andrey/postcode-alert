@@ -2,6 +2,7 @@
 
 import type { NewUser } from "../bot/logic.js";
 import type { Metrics } from "../metrics.js";
+import { b, esc } from "./html.js";
 import { when } from "./power.js";
 
 export function feedDownMessage(
@@ -11,14 +12,18 @@ export function feedDownMessage(
   error: string | null,
   now: Date,
 ): string {
-  const worked = `Last worked: ${lastSuccess ? when(lastSuccess, now) : "never"}.`;
+  const worked = `last worked ${lastSuccess ? when(lastSuccess, now) : "never"}`;
   return [
-    failures > 0 ? `⚠️ Feed down: ${name}` : `⚠️ Feed quiet: ${name}`,
+    b(
+      failures > 0
+        ? `⚠️ Feed down: ${esc(name)}`
+        : `⚠️ Feed quiet: ${esc(name)}`,
+    ),
     failures > 0
-      ? `${worked} Failures in a row: ${failures}.`
-      : `${worked} No poll has failed: it has not been polled since, or its polls hang.`,
-    ...(error ? [`Last error: ${error}`] : []),
-    'Users see "no data right now" for it in /status until it works again.',
+      ? `${failures} ${failures === 1 ? "failure" : "failures"} in a row · ${worked}`
+      : `No poll has failed: it has not been polled since, or its polls hang · ${worked}`,
+    ...(error ? [`<code>${esc(error)}</code>`] : []),
+    "Users see “no data right now” for it in /status until it works again.",
   ].join("\n");
 }
 
@@ -33,7 +38,7 @@ export function feedBackMessage(
   );
   const length =
     minutes < 120 ? `${minutes} min` : `${Math.round(minutes / 60)} h`;
-  return `✅ Feed working again: ${name} (reported down ${length} ago).`;
+  return `${b(`✅ Feed working again: ${esc(name)}`)}\nReported down ${length} ago.`;
 }
 
 export function radioCheckMessage(changes: string[]): string {
@@ -43,7 +48,7 @@ export function radioCheckMessage(changes: string[]): string {
   const shown = changes.slice(0, 30);
   return [
     `📻 Monthly radio check: ${changes.length} changes in Ofcom's FM list for our BBC stations.`,
-    ...shown,
+    ...shown.map(esc),
     ...(changes.length > shown.length
       ? [`… and ${changes.length - shown.length} more`]
       : []),
@@ -52,7 +57,7 @@ export function radioCheckMessage(changes: string[]): string {
 }
 
 export function radioCheckFailedMessage(error: string): string {
-  return `⚠️ Monthly radio check failed: ${error}. I'll try again tomorrow.`;
+  return `⚠️ Monthly radio check failed: ${esc(error)}. I'll try again tomorrow.`;
 }
 
 export function floodArchiveMessage(coversTo: string): string {
@@ -74,7 +79,7 @@ export function linkCheckMessage(pages: number, problems: string[]): string {
   }
   return [
     `⚠️ Monthly text check: ${problems.length} of ${pages} official pages changed or did not open. Check the texts in src/messages/ (advice.ts, health-alerts.ts) against them:`,
-    ...problems.map((p) => `• ${p}`),
+    ...problems.map((p) => `• ${esc(p)}`),
   ].join("\n");
 }
 
@@ -119,30 +124,32 @@ function activityLine(a: Metrics["activity"]): string {
       `${ACTION_NAMES[x.action]} ${x.count} ${x.count === 1 ? "time" : "times"}`,
   );
   return (
-    `🙋 Active: ${a.people} ${a.people === 1 ? "person" : "people"} used the bot themselves` +
-    (did.length > 0 ? ` (${did.join(", ")}).` : ".")
+    `🙋 ${b(String(a.people))} ${a.people === 1 ? "person" : "people"} used the bot` +
+    (did.length > 0 ? `: ${did.join(", ")}` : "")
   );
 }
 
 /** The weekly numbers for the maintainer (and /stats). */
 export function metricsMessage(m: Metrics): string {
   const people = [
-    `👥 People (not counting you): ${m.users.active} receiving alerts, ${m.users.joined} joined in these days, ${m.users.blocked} blocked the bot in all.`,
-    `📍 Postcodes: ${m.postcodes.total}` +
+    `👥 ${b(String(m.users.active))} receiving alerts · ${b(`+${m.users.joined}`)} joined · ${m.users.blocked} blocked in all`,
+    `📍 ${b(String(m.postcodes.total))} postcodes` +
       (m.postcodes.total > 0
-        ? ` (${m.postcodes.byCountry.map((c) => `${c.country} ${c.count}`).join(", ")}).`
-        : "."),
+        ? `: ${m.postcodes.byCountry.map((c) => `${esc(c.country)} ${c.count}`).join(", ")}`
+        : ""),
   ];
   if (m.days === 0) {
     return [
-      "📊 Weekly numbers",
+      b("📊 Weekly numbers"),
       "",
       m.countingSince
         ? `Counting started ${dayName(m.countingSince)}. Messages, uptime and feeds are counted from the next whole day, so the first numbers come in the next report.`
         : "Counting has not started yet: no feed has been polled.",
       "",
-      `👥 People (not counting you): ${m.users.active} receiving alerts, ${m.users.blocked} blocked the bot in all.`,
+      `👥 ${b(String(m.users.active))} receiving alerts · ${m.users.blocked} blocked in all`,
       people[1]!,
+      "",
+      "<i>Not counting you.</i>",
     ].join("\n");
   }
 
@@ -164,10 +171,10 @@ export function metricsMessage(m: Metrics): string {
   const bot =
     running === 0
       ? "🤖 Bot running: not at all in these days, so nothing was checked."
-      : `🤖 Bot running: about ${percent(running, m.rounds.expected)} of the time (${running} of ${m.rounds.expected} rounds)` +
+      : `🤖 Bot ran ${b(percent(running, m.rounds.expected))} of the time (${running} of ${m.rounds.expected} rounds)` +
         (offHours >= 1
-          ? `, off for about ${offHours} h (the bot stopped, or the computer slept). Feeds are judged only while it ran.`
-          : ".");
+          ? `, off about ${offHours} h (the bot stopped, or the computer slept). Feeds are judged only while it ran.`
+          : "");
 
   // Feeds count only while the bot ran: a stopped bot is not a broken feed.
   const troubled = m.feeds.filter((f) => f.failed > 0 || f.ok === 0);
@@ -178,15 +185,19 @@ export function metricsMessage(m: Metrics): string {
       : [
           ...troubled.map((f) =>
             f.ok + f.failed === 0
-              ? `⚠️ ${f.name}: not polled, though the bot ran.`
-              : `⚠️ ${f.name}: ${percent(f.ok, f.ok + f.failed)} of polls worked (${f.failed} of ${f.ok + f.failed} failed).`,
+              ? `⚠️ ${esc(f.name)}: not polled, though the bot ran`
+              : `⚠️ ${esc(f.name)}: ${percent(f.ok, f.ok + f.failed)} of polls worked (${f.failed} of ${f.ok + f.failed} failed)`,
           ),
           ...(fine === 0
             ? []
             : [
                 troubled.length === 0
-                  ? `✅ All ${fine} feeds: every poll worked.`
-                  : `✅ Other ${fine} feeds: every poll worked.`,
+                  ? fine === 1
+                    ? "✅ The feed: every poll worked"
+                    : `✅ All ${fine} feeds: every poll worked`
+                  : fine === 1
+                    ? "✅ The other feed: every poll worked"
+                    : `✅ The other ${fine} feeds: every poll worked`,
               ]),
         ];
 
@@ -195,21 +206,25 @@ export function metricsMessage(m: Metrics): string {
       ? ` (${m.days} days: counting started ${dayName(m.countingSince)})`
       : "";
   return [
-    `📊 ${dayName(m.from)} – ${dayName(m.to)}${partial}`,
+    b(`📊 Week of ${dayName(m.from)} – ${dayName(m.to)}${partial}`),
     "",
     ...people,
     activityLine(m.activity),
-    `✉️ Messages sent: ${sentTotal}` +
+    `✉️ ${b(String(sentTotal))} messages` +
       (sentTotal > 0
-        ? `: ${list(byKind)}. By channel: ${list(byChannel)}.`
-        : "."),
+        ? `: ${list(byKind)}` +
+          // By channel only once there is more than one.
+          (byChannel.size > 1 ? `. By channel: ${list(byChannel)}` : "")
+        : ""),
     "",
     bot,
     ...feeds,
+    "",
+    "<i>Not counting you.</i>",
   ].join("\n");
 }
 
 /** Someone added their first postcode. Nothing that could identify them. */
 export function newUserMessage(user: NewUser): string {
-  return `👤 New user, 1 postcode (${user.country ?? "country unknown"}). People receiving alerts now: ${user.people} (not counting you).`;
+  return `${b(`👤 New user: 1 postcode (${esc(user.country ?? "country unknown")})`)}\nPeople receiving alerts now: ${user.people}, not counting you.`;
 }

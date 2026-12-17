@@ -193,7 +193,7 @@ describe("before a whole week is counted", () => {
       rounds: { made: 432, expected: 576 },
     });
     expect(metricsMessage(two)).toContain(
-      "📊 Fri 18 Dec – Sat 19 Dec (2 days: counting started Thu 17 Dec)",
+      "<b>📊 Week of Fri 18 Dec – Sat 19 Dec (2 days: counting started Thu 17 Dec)</b>",
     );
   });
 
@@ -253,6 +253,18 @@ describe("metricsMessage", () => {
     rounds: { made: 2000, expected: 2016 },
   };
 
+  it("says 'The other feed' for one, not 'Other 1 feeds'", () => {
+    const text = metricsMessage({
+      ...base,
+      feeds: [
+        { name: "UK Power Networks", ok: 10, failed: 1 },
+        { name: "Environment Agency flood warnings", ok: 11, failed: 0 },
+      ],
+    });
+    expect(text).toContain("✅ The other feed: every poll worked");
+    expect(text).not.toMatch(/1 feeds/);
+  });
+
   it("never says 'Other 0 feeds'", () => {
     expect(
       metricsMessage({
@@ -265,17 +277,19 @@ describe("metricsMessage", () => {
   it("gives the numbers, and names only the feeds that had trouble", () => {
     expect(metricsMessage(base)).toBe(
       [
-        "📊 Thu 10 Dec – Wed 16 Dec",
+        "<b>📊 Week of Thu 10 Dec – Wed 16 Dec</b>",
         "",
-        "👥 People (not counting you): 5 receiving alerts, 2 joined in these days, 1 blocked the bot in all.",
-        "📍 Postcodes: 7 (England 6, Wales 1).",
-        "🙋 Active: 3 people used the bot themselves (opened /status 9 times, added a postcode 1 time).",
-        "✉️ Messages sent: 8: floods 5, power cuts 3. By channel: telegram 7, whatsapp 1.",
+        "👥 <b>5</b> receiving alerts · <b>+2</b> joined · 1 blocked in all",
+        "📍 <b>7</b> postcodes: England 6, Wales 1",
+        "🙋 <b>3</b> people used the bot: opened /status 9 times, added a postcode 1 time",
+        "✉️ <b>8</b> messages: floods 5, power cuts 3. By channel: telegram 7, whatsapp 1",
         "",
-        "🤖 Bot running: about 99.2% of the time (2000 of 2016 rounds), off for about 1 h (the bot stopped, or the computer slept). Feeds are judged only while it ran.",
-        "⚠️ UK Power Networks: 98.7% of polls worked (26 of 2016 failed).",
-        "⚠️ Northern Powergrid: not polled, though the bot ran.",
-        "✅ Other 2 feeds: every poll worked.",
+        "🤖 Bot ran <b>99.2%</b> of the time (2000 of 2016 rounds), off about 1 h (the bot stopped, or the computer slept). Feeds are judged only while it ran.",
+        "⚠️ UK Power Networks: 98.7% of polls worked (26 of 2016 failed)",
+        "⚠️ Northern Powergrid: not polled, though the bot ran",
+        "✅ The other 2 feeds: every poll worked",
+        "",
+        "<i>Not counting you.</i>",
       ].join("\n"),
     );
   });
@@ -287,9 +301,10 @@ describe("metricsMessage", () => {
       feeds: base.feeds.slice(0, 1),
       rounds: { made: 2100, expected: 2016 },
     });
-    expect(quiet).toContain("✉️ Messages sent: 0.");
-    expect(quiet).toContain("about 100% of the time (2016 of 2016 rounds).");
-    expect(quiet).toContain("✅ All 1 feeds: every poll worked.");
+    expect(quiet).toContain("✉️ <b>0</b> messages\n");
+    expect(quiet).toContain("<b>100%</b> of the time (2016 of 2016 rounds)\n");
+    expect(quiet).toContain("✅ The feed: every poll worked");
+    expect(quiet).not.toContain("By channel");
   });
 });
 
@@ -307,7 +322,7 @@ describe("weeklyMetricsReport", () => {
     expect(await weeklyMetricsReport(db, send, later(6))).toBe("not_due");
     expect(await weeklyMetricsReport(db, send, later(7))).toBe("sent");
     expect(got[1]).toMatch(
-      /^📊 Fri 18 Dec – Wed 23 Dec \(6 days: counting started Thu 17 Dec\)/,
+      /^<b>📊 Week of Fri 18 Dec – Wed 23 Dec \(6 days: counting started Thu 17 Dec\)<\/b>/,
     );
   });
 

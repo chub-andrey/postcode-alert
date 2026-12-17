@@ -3,62 +3,65 @@
 // NHS, Defra, Flood Re), shortened but not changed in meaning; the link under each text
 // says whose advice it is. Reviewed and approved 16 Dec 2026. The pages and key phrases are
 // checked monthly (src/maintainer/link-check.ts, ADVICE_SOURCES).
-// Our block goes after the official alert text and before the Source line.
+// Our block goes after the official alert text and before the Source line, as a quote:
+// shown in full, never folded.
 
 import { ENTITLEMENTS } from "../entitlements.js";
 import type { WeatherLevel } from "../ingest/met-office-warnings.js";
 import type { FloodSeverity } from "./flood.js";
+import { b, link, quote } from "./html.js";
 
 const money = (n: number) => `£${n.toLocaleString("en-GB")}`;
 
 // --- Floods (Environment Agency, England) ---
 
 export const FLOOD_ADVICE: Record<FloodSeverity, string> = {
-  flood_alert: [
-    "What to do now:",
+  flood_alert: quote([
+    b("What to do now"),
     "• Be ready to follow your flood plan",
     "• Have insurance documents and any medicines ready",
     "• Avoid walking, cycling or driving through flood water",
-    "More: https://www.gov.uk/guidance/flood-alerts-and-warnings-what-they-are-and-what-to-do",
-  ].join("\n"),
-  flood_warning: [
-    "What to do now:",
+    link(
+      "More on GOV.UK",
+      "https://www.gov.uk/guidance/flood-alerts-and-warnings-what-they-are-and-what-to-do",
+    ),
+  ]),
+  flood_warning: quote([
+    b("What to do now"),
     "• Move your family, pets and important items upstairs or to higher ground",
     "• Turn off gas, electricity and water if it's safe. Don't touch an electrical switch if you're standing in water",
     "• Use flood protection (barriers, air brick covers) if you have it",
     "• Don't drive through flood water",
     "• Follow advice from your council and the emergency services: you may be asked to leave",
-    "More: https://www.gov.uk/help-during-flood",
-  ].join("\n"),
-  severe_flood_warning: [
-    "🆘 Danger to life.",
+    link("More on GOV.UK", "https://www.gov.uk/help-during-flood"),
+  ]),
+  severe_flood_warning: quote([
+    b("What to do now"),
     "• Call 999 if you or someone else is in immediate danger",
     "• Leave the area if the emergency services tell you to",
     "• Stay in a safe place and be ready to leave your home",
     "• Don't walk, cycle or drive through flood water",
     "• Don't put yourself at risk to move cars or belongings",
-    "If you're trapped by water: go to the highest floor, not into the loft. Go onto the roof only if you must. Call 999.",
-    "More: https://www.gov.uk/help-during-flood",
-  ].join("\n"),
+    `${b("Trapped by water?")} Go to the highest floor, not into the loft. Go onto the roof only if you must. Call 999.`,
+    link("More on GOV.UK", "https://www.gov.uk/help-during-flood"),
+  ]),
 };
 
 /** After a Flood Warning or Severe Flood Warning is removed. */
-export const AFTER_FLOOD = [
-  "Before you go back:",
+export const AFTER_FLOOD = quote([
+  b("Before you go back"),
   "• Check with the emergency services that it's safe to return",
   "• Don't switch water, gas or electricity back on until they've been checked",
   "• Take photos of the damage and the water line before you clear up, and call your insurer",
   "• Throw away fridge food if the power was off over 4 hours, freezer food if over 24 hours",
-  "More and help: https://www.gov.uk/after-flood",
-].join("\n");
+  link("More and help on GOV.UK", "https://www.gov.uk/after-flood"),
+]);
 
 /** On the postcode card, for postcodes in a flood area. */
-export const FLOOD_SIGN_UP =
-  "Also sign up for free official flood warnings by phone, text or email: https://www.gov.uk/sign-up-for-flood-warnings";
+export const FLOOD_SIGN_UP = `• ${link("Sign up for free official flood warnings", "https://www.gov.uk/sign-up-for-flood-warnings")} by phone, text or email`;
 
 /** On the postcode card, for postcodes in a flood warning area. */
-export const FLOOD_RE =
-  "Hard to get home insurance because of flood risk? Flood Re helps insurers offer lower-cost cover for many homes built before 2009: https://www.floodre.co.uk/find-an-insurer/";
+export const FLOOD_RE = `🏠 ${b("Flood insurance hard to get?")} ${link("Flood Re", "https://www.floodre.co.uk/find-an-insurer/")} helps insurers offer lower-cost cover for many homes built before 2009.`;
 
 // --- Met Office weather warnings ---
 
@@ -163,8 +166,8 @@ export const WEATHER_ADVICE: Record<
  * points; several: the first two of each, and every link). Yellow gets the level line only.
  */
 export function weatherAdvice(level: WeatherLevel, types: string[]): string {
-  const lines = [WEATHER_LEVEL_LINE[level]];
-  if (level === "yellow") return lines.join("\n");
+  const lines = [b("What to do")];
+  if (level === "yellow") return "";
   const kinds = [
     ...new Set(
       types
@@ -180,22 +183,29 @@ export function weatherAdvice(level: WeatherLevel, types: string[]): string {
     if (advice.extra) lines.push(advice.extra);
   }
   const urls = [...new Set(kinds.map((k) => WEATHER_ADVICE[k].url))];
-  lines.push(...urls.map((u) => `More: ${u}`));
-  return lines.join("\n");
+  lines.push(
+    ...urls.map((u) =>
+      link(
+        u.includes("nhs.uk") ? "More on NHS" : "More from the Met Office",
+        u,
+      ),
+    ),
+  );
+  return lines.length > 1 ? quote(lines) : "";
 }
 
 // --- Power cuts ---
 
-export const POWER_CUT_ADVICE = [
-  "What to do:",
+export const POWER_CUT_ADVICE = quote([
+  b("What to do"),
   "• Check if your neighbours have power. If they do, check your fuse box or trip switch",
   "• Switch off ovens, irons, heaters and fryers in case power comes back while you're out",
   "• Keep the fridge and freezer closed",
   "Smell gas? Call 0800 111 999.",
-].join("\n");
+]);
 
 export const PLANNED_CUT_ADVICE =
-  "Get ready: charge your phone, have torches and spare batteries, and keep the fridge and freezer closed during the cut.";
+  "Charge your phone, have torches and spare batteries, and keep the fridge and freezer closed during the cut.";
 
 export const POWER_COMPENSATION_URL =
   "https://www.ofgem.gov.uk/information-consumers/check-if-you-can-get-payment-power-cut";
@@ -203,41 +213,37 @@ export const POWER_COMPENSATION_URL =
 export function powerCompensation(): string {
   const p = ENTITLEMENTS.powerCut;
   return [
-    `💷 Off for 12 hours or more? Your network operator may owe you ${money(p.homeAfter12h)} (homes), plus ${money(p.eachFurther12h)} for each further 12 hours. Different amounts apply in big storms. Payment should come without a claim; if it hasn't come within a few months, contact your network operator.`,
-    `Details: ${POWER_COMPENSATION_URL}`,
+    `💷 ${b("Off for 12 hours or more?")} Your network operator may owe you ${b(money(p.homeAfter12h))} (homes), plus ${money(p.eachFurther12h)} for each further 12 hours. Different amounts apply in big storms. Payment should come without a claim; if it hasn't come within a few months, contact your network operator. ${link("Details", POWER_COMPENSATION_URL)}`,
   ].join("\n");
 }
 
-export const PRIORITY_SERVICES = [
-  "🤝 Over State Pension age, pregnant, have young children, disabled, or rely on medical equipment that needs power? Join the free Priority Services Register with your network operator and your energy supplier. You get priority help in an emergency and, where possible, notice of planned power cuts.",
-  "How to join: https://www.ofgem.gov.uk/your-energy-supply/how-manage-your-energy-supply/join-your-suppliers-priority-services-register",
-].join("\n");
+export const PRIORITY_SERVICES = `🤝 ${b("Priority Services Register")}: over State Pension age, pregnant, have young children, disabled, or rely on medical equipment that needs power? Join it for free with your network operator and your energy supplier. You get priority help in an emergency and, where possible, notice of planned power cuts. ${link("How to join", "https://www.ofgem.gov.uk/your-energy-supply/how-manage-your-energy-supply/join-your-suppliers-priority-services-register")}`;
 
 // --- Air pollution (High and Very High) ---
 
 export const AIR_ADVICE_URL =
   "https://www.gov.uk/government/publications/health-effects-of-air-pollution/health-advice-for-the-daily-air-quality-index-daqi";
 
-export const AIR_ADVICE = [
-  "What to do:",
+export const AIR_ADVICE = quote([
+  b("What to do"),
   "• Try to cut your exposure to air pollution, especially if you have symptoms",
   "• Lung or heart condition, or older? Adapt physically demanding activities outdoors and follow your plan, e.g. an asthma action plan",
   "• New or worse symptoms, or not better after a week? Speak to your doctor or nurse",
-  `More: ${AIR_ADVICE_URL}`,
-].join("\n");
+  link("Defra advice", AIR_ADVICE_URL),
+]);
 
 // --- What help can I get? ---
 
 export function floodHelp(): string {
-  return [
-    "Help after a flood:",
+  return quote([
+    b("Help after a flood"),
     "• Home too damaged to live in? Your local council can help with emergency accommodation",
     "• Your council may offer financial support after a flood: ask them",
     "• Renting? Your landlord is responsible for repairs",
     `• Call your insurer to start a claim. Ask if they're part of Build Back Better: up to ${money(ENTITLEMENTS.buildBackBetter)} to protect your home from future floods as part of the repairs`,
     "• Advice 24/7: Floodline 0345 988 1188",
-    "More: https://www.gov.uk/after-flood",
-  ].join("\n");
+    link("More on GOV.UK", "https://www.gov.uk/after-flood"),
+  ]);
 }
 
 const seasonDay = new Intl.DateTimeFormat("en-GB", {
@@ -253,10 +259,7 @@ export function coldWeatherPayment(today: string): string | null {
   if (today < c.seasonFrom || today > c.seasonTo) return null;
   const from = seasonDay.format(new Date(`${c.seasonFrom}T12:00:00Z`));
   const to = seasonDay.format(new Date(`${c.seasonTo}T12:00:00Z`));
-  return [
-    `❄️ On certain benefits? You may get a ${money(c.amount)} Cold Weather Payment for each 7 days of very cold weather (${from} – ${to}). It's paid automatically. Not in Scotland.`,
-    "More: https://www.gov.uk/cold-weather-payment",
-  ].join("\n");
+  return `❄️ ${b("On certain benefits?")} You may get a ${b(money(c.amount))} ${link("Cold Weather Payment", "https://www.gov.uk/cold-weather-payment")} for each 7 days of very cold weather (${from} – ${to}). It's paid automatically. Not in Scotland.`;
 }
 
 export interface HelpFor {
@@ -276,19 +279,18 @@ export interface HelpFor {
 
 /** "What help can I get?": what may be owed or offered, by the person's postcodes. */
 /** Northern Ireland has its own network operator and rules: point there rather than guess. */
-export const NI_POWER_HELP =
-  "In Northern Ireland, NIE Networks looks after power cuts, help for vulnerable customers and payments for long cuts. Call 03457 643 643.\nMore: https://www.nienetworks.co.uk/power-cuts/help";
+export const NI_POWER_HELP = `In Northern Ireland, NIE Networks looks after power cuts, help for vulnerable customers and payments for long cuts. Call 03457 643 643. ${link("More from NIE Networks", "https://www.nienetworks.co.uk/power-cuts/help")}`;
 
 /** The button under alerts that opens helpMessage. */
 export const HELP_BUTTON_TEXT = "What help can I get?";
 
 export function helpMessage(f: HelpFor): string {
   return [
-    `🤝 ${HELP_BUTTON_TEXT}`,
-    "⚡ Power cuts",
+    b(`🤝 ${HELP_BUTTON_TEXT}`),
+    b("⚡ Power cuts"),
     ...(f.greatBritain ? [powerCompensation(), PRIORITY_SERVICES] : []),
     ...(f.northernIreland ? [NI_POWER_HELP] : []),
-    ...(f.england ? ["🌊 Floods", floodHelp()] : []),
+    ...(f.england ? [`${b("🌊 Floods")}\n${floodHelp()}`] : []),
     ...(f.floodWarningArea ? [FLOOD_RE] : []),
     ...(f.greatBritain && f.outsideScotland
       ? [coldWeatherPayment(f.today)]

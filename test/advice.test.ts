@@ -7,40 +7,43 @@ import {
   weatherAdvice,
 } from "../src/messages/advice.js";
 import { type FloodItem, floodMessage } from "../src/messages/flood.js";
+import { plainText } from "../src/messages/html.js";
 import { powerMessage } from "../src/messages/power.js";
 import { powerOperator } from "../src/power-operators.js";
 
 const to = { label: "Home", postcode: "SY10 8PG" };
 
 describe("weather advice", () => {
-  it("gives yellow warnings the level line only", () => {
-    expect(weatherAdvice("yellow", ["RAIN"])).toBe(
-      "🟡 Yellow: Read the warning to check if it could affect you.",
-    );
+  it("gives yellow warnings no advice block (the level line says to read the warning)", () => {
+    expect(weatherAdvice("yellow", ["RAIN"])).toBe("");
   });
 
   it("gives one weather type every point", () => {
-    expect(weatherAdvice("red", ["EXTREME_HEAT"]).split("\n")).toEqual([
-      "🔴 Red: Dangerous weather. Act now to keep yourself and others safe. Avoid travelling where possible and follow the emergency services and your council.",
+    const advice = weatherAdvice("red", ["EXTREME_HEAT"]);
+    expect(advice).toMatch(/^<blockquote>[^]*<\/blockquote>$/);
+    expect(plainText(advice).split("\n")).toEqual([
+      "What to do",
       "• Stay in the shade between 11am and 3pm. Wear sunscreen, a hat and light clothes",
       "• Drink plenty. Avoid alcohol, caffeine and hot drinks",
       "• Close curtains and windows in the day, open them at night when it's cooler",
       "• Check on older people, young children and anyone at higher risk",
       "• Never leave children or animals in a parked car",
       "Call 999 for signs of heatstroke: very high temperature, hot skin that's not sweating, fast breathing, confusion, a fit, or still unwell after 30 minutes of cooling down.",
-      "More: https://www.nhs.uk/live-well/seasonal-health/heatwave-how-to-cope-in-hot-weather/",
+      "More on NHS (https://www.nhs.uk/live-well/seasonal-health/heatwave-how-to-cope-in-hot-weather/)",
     ]);
   });
 
   it("gives several types their first two points each, and every link", () => {
-    expect(weatherAdvice("amber", ["RAIN", "WIND"]).split("\n")).toEqual([
-      "🟠 Amber: Think about changing your plans and act to protect yourself and your property.",
+    expect(
+      plainText(weatherAdvice("amber", ["RAIN", "WIND"])).split("\n"),
+    ).toEqual([
+      "What to do",
       "• Never walk, drive or swim through flood water",
       "• Charge your phone and park your car away from areas that may flood",
       "• Secure or bring in bins, garden furniture and trampolines",
       "• Stay indoors as much as you can. Don't walk or shelter close to buildings and trees",
-      "More: https://weather.metoffice.gov.uk/warnings-and-advice/seasonal-advice/stay-safe-in-heavy-rain",
-      "More: https://weather.metoffice.gov.uk/warnings-and-advice/seasonal-advice/stay-safe-in-strong-wind",
+      "More from the Met Office (https://weather.metoffice.gov.uk/warnings-and-advice/seasonal-advice/stay-safe-in-heavy-rain)",
+      "More from the Met Office (https://weather.metoffice.gov.uk/warnings-and-advice/seasonal-advice/stay-safe-in-strong-wind)",
     ]);
   });
 
@@ -48,7 +51,7 @@ describe("weather advice", () => {
     const thunder = weatherAdvice("amber", ["THUNDERSTORM", "LIGHTNING"]);
     expect(thunder.match(/^• /gm)).toHaveLength(4);
     const cold = weatherAdvice("amber", ["SNOW", "ICE"]);
-    expect(cold.match(/^More: /gm)).toHaveLength(1);
+    expect(cold.match(/More from the Met Office/g)).toHaveLength(1);
     expect(cold.match(/^• /gm)).toHaveLength(4);
   });
 });
@@ -72,7 +75,7 @@ describe("flood advice", () => {
         ended: true,
       }),
     ]);
-    expect(text).not.toContain("Before you go back:");
+    expect(text).not.toContain("Before you go back");
     expect(text).not.toContain("What to do");
   });
 
@@ -81,7 +84,7 @@ describe("flood advice", () => {
       item({ severity: "flood_alert" }),
       item({ areaId: "031FWFVY61", severity: "flood_warning" }),
     ]);
-    expect(text.match(/What to do now:/g)).toHaveLength(1);
+    expect(text.match(/What to do now/g)).toHaveLength(1);
     expect(text).toContain(
       "• Move your family, pets and important items upstairs",
     );
@@ -94,7 +97,10 @@ describe("flood advice", () => {
         previousSeverity: "severe_flood_warning",
       }),
     ]);
-    expect(text).toContain("🆘 Danger to life.");
+    expect(text).toContain("Danger to life.");
+    expect(text).toContain(
+      "• Call 999 if you or someone else is in immediate danger",
+    );
   });
 });
 
@@ -119,9 +125,9 @@ describe("power advice", () => {
       nged,
     );
     expect(text).toContain(
-      "\n\nGet ready: charge your phone, have torches and spare batteries, and keep the fridge and freezer closed during the cut.\n\n🤝 Over State Pension age,",
+      "\nCharge your phone, have torches and spare batteries, and keep the fridge and freezer closed during the cut.\n\n🤝 <b>Priority Services Register</b>: over State Pension age,",
     );
-    expect(text).toContain("\n\nReport or get updates: call 105 (free)\n");
+    expect(text).toContain("\n\nUpdates: call <b>105</b> (free).");
   });
 
   it("mentions compensation only for faults that have lasted 12 hours", () => {
@@ -159,7 +165,7 @@ describe("power advice", () => {
 
 describe("help texts", () => {
   it("quotes the amounts from one place", () => {
-    expect(powerCompensation()).toContain(
+    expect(plainText(powerCompensation())).toContain(
       `£${ENTITLEMENTS.powerCut.homeAfter12h} (homes), plus £${ENTITLEMENTS.powerCut.eachFurther12h}`,
     );
     expect(floodHelp()).toContain("up to £10,000 to protect your home");
@@ -167,11 +173,8 @@ describe("help texts", () => {
 
   it("shows the Cold Weather Payment only in its season", () => {
     expect(coldWeatherPayment("2026-10-31")).toBeNull();
-    expect(coldWeatherPayment("2026-11-01")).toBe(
-      [
-        "❄️ On certain benefits? You may get a £25 Cold Weather Payment for each 7 days of very cold weather (1 Nov 2026 – 31 Mar 2027). It's paid automatically. Not in Scotland.",
-        "More: https://www.gov.uk/cold-weather-payment",
-      ].join("\n"),
+    expect(plainText(coldWeatherPayment("2026-11-01")!)).toBe(
+      "❄️ On certain benefits? You may get a £25 Cold Weather Payment (https://www.gov.uk/cold-weather-payment) for each 7 days of very cold weather (1 Nov 2026 – 31 Mar 2027). It's paid automatically. Not in Scotland.",
     );
     expect(coldWeatherPayment("2027-03-31")).not.toBeNull();
     expect(coldWeatherPayment("2027-04-01")).toBeNull();

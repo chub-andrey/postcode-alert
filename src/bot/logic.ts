@@ -10,7 +10,8 @@ import {
   floodAreaNamesNear,
   shouldAskForHome,
 } from "../flood-relevance.js";
-import { postcodeButton, text } from "../messages/bot.js";
+import { PREPARE, postcodeButton, text } from "../messages/bot.js";
+import { b, quote } from "../messages/html.js";
 import { airCardLine } from "../messages/air.js";
 import { radioLine } from "../messages/radio.js";
 import { FLOOD_RE, FLOOD_SIGN_UP, helpMessage } from "../messages/advice.js";
@@ -380,16 +381,6 @@ export class BotLogic {
                 areas,
                 await activeFloodsFor(this.db, result.subscription.id),
               ),
-              floodHistoryLine(
-                await floodHistoryFor(this.db, result.subscription.id, flood),
-              ),
-              // Official flood warnings too, and insurance where homes can flood.
-              flood === "in_warning_area" || flood === "in_alert_area"
-                ? [
-                    FLOOD_SIGN_UP,
-                    ...(flood === "in_warning_area" ? [FLOOD_RE] : []),
-                  ].join("\n\n")
-                : null,
               airCardLine(
                 await airQualityFor(
                   this.db,
@@ -397,10 +388,20 @@ export class BotLogic {
                   this.now(),
                 ),
               ),
-              radioLine(
-                await radioForSubscription(this.db, result.subscription.id),
-              ),
               askHome ? text.homeOffer : null,
+              worthDoing([
+                // Official flood warnings too, and insurance where homes can flood.
+                ...(flood === "in_warning_area" || flood === "in_alert_area"
+                  ? [FLOOD_SIGN_UP, PREPARE]
+                  : []),
+                ...(flood === "in_warning_area" ? [FLOOD_RE] : []),
+                floodHistoryLine(
+                  await floodHistoryFor(this.db, result.subscription.id, flood),
+                ),
+                radioLine(
+                  await radioForSubscription(this.db, result.subscription.id),
+                ),
+              ]),
             ]
               .filter((part) => part !== null)
               .join("\n\n"),
@@ -640,4 +641,10 @@ export class BotLogic {
     const userId = await this.userId(chatId);
     return userId ? listSubscriptions(this.db, userId) : [];
   }
+}
+
+/** The useful extras on the postcode card, as one quote under the main lines. */
+function worthDoing(lines: (string | null)[]): string | null {
+  const kept = lines.filter((l): l is string => l !== null);
+  return kept.length > 0 ? quote([b("Worth knowing"), ...kept]) : null;
 }

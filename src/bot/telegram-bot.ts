@@ -1,5 +1,13 @@
 import { autoRetry } from "@grammyjs/auto-retry";
-import { Bot, type Context, InlineKeyboard, InputFile, Keyboard } from "grammy";
+import {
+  Bot,
+  type Context,
+  GrammyError,
+  InlineKeyboard,
+  InputFile,
+  Keyboard,
+} from "grammy";
+import { plainText } from "../messages/html.js";
 import type { MapImage } from "../map/status-maps.js";
 import type { TileSource } from "../map/render.js";
 import type pg from "pg";
@@ -114,7 +122,7 @@ export function createTelegramBot(options: TelegramBotOptions): Bot {
   // Hidden (not in the command menu): the maintainer's numbers. Anyone else gets /help.
   bot.command("stats", async (ctx) => {
     if (options.stats && options.maintainerChat === chatOf(ctx)) {
-      await ctx.reply(await options.stats());
+      await ctx.reply(await options.stats(), { parse_mode: "HTML" });
       return;
     }
     await send(ctx, await withLogic(async (l) => l.help()));
@@ -181,7 +189,9 @@ export function createTelegramBot(options: TelegramBotOptions): Bot {
     );
     // Replace the message so its buttons cannot be pressed again; a stale press changes nothing.
     if (result.edit !== null)
-      await ctx.editMessageText(result.edit).catch(() => {});
+      await ctx
+        .editMessageText(result.edit, { parse_mode: "HTML" })
+        .catch(() => {});
     else
       await ctx
         .editMessageReplyMarkup({ reply_markup: undefined })
@@ -227,10 +237,22 @@ async function send(ctx: Context, reply: Reply): Promise<void> {
       : reply.keyboard === "remove"
         ? { remove_keyboard: true as const }
         : undefined;
-  await ctx.reply(reply.text, {
+  const extra = {
     link_preview_options: { is_disabled: true },
     ...(keyboard ? { reply_markup: keyboard } : {}),
-  });
+  };
+  // Formatting Telegram would not accept must never cost the reply: send it plain then.
+  await ctx
+    .reply(reply.text, { ...extra, parse_mode: "HTML" })
+    .catch((err: unknown) => {
+      if (!(
+        err instanceof GrammyError &&
+        /can't parse entities/i.test(err.description)
+      ))
+        throw err;
+      console.error("Reply formatting rejected; sent as plain text", err);
+      return ctx.reply(plainText(reply.text), extra);
+    });
   await sendImages(ctx, reply.images);
 }
 
@@ -241,9 +263,12 @@ async function sendImages(
 ): Promise<void> {
   for (const image of images) {
     await ctx
-      .replyWithPhoto(new InputFile(image.png, "map.png"), {
-        caption: image.caption.slice(0, 1024),
-      })
+      .replyWithPhoto(
+        new InputFile(image.png, "map.png"),
+        image.caption.length <= 1024
+          ? { caption: image.caption, parse_mode: "HTML" }
+          : { caption: plainText(image.caption).slice(0, 1024) },
+      )
       .catch((err: unknown) => console.warn("Map not sent:", err));
   }
 }

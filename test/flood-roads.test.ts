@@ -114,9 +114,9 @@ describe("floodRoadsMessage", () => {
       ),
     ).toBe(
       [
-        "🚗 Roads near you that run through the Flood Alert area: Radlett Road (A5183), St. Anne's Road.",
+        "🚗 <b>Roads near you that run through the Flood Alert area:</b> Radlett Road (A5183), St. Anne's Road.",
         "Low parts of them may flood or be closed, and could cut you off: check before you travel, and never drive through flood water.",
-        "Roads © OpenStreetMap contributors.",
+        "<i>Roads © OpenStreetMap contributors.</i>",
       ].join("\n"),
     );
   });
@@ -234,7 +234,7 @@ describe("in flood alerts", () => {
     });
     expect(box.sent).toHaveLength(2);
     expect(box.sent[1]).toMatch(
-      /^🚗 Roads near you that run through the Flood Alert area: Radlett Road \(A5183\), Shenley Lane \(B5378\), St\. Anne's Road\./,
+      /^🚗 <b>Roads near you that run through the Flood Alert area:<\/b> Radlett Road \(A5183\), Shenley Lane \(B5378\), St\. Anne's Road\./,
     );
   });
 

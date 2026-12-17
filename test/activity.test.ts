@@ -70,7 +70,7 @@ describe("new users", () => {
     const first = await add("1", "CF10 1AA", "Home");
     expect(first.newUser).toEqual({ country: "Wales", people: 1 });
     expect(newUserMessage(first.newUser!)).toBe(
-      "👤 New user, 1 postcode (Wales). People receiving alerts now: 1 (not counting you).",
+      "<b>👤 New user: 1 postcode (Wales)</b>\nPeople receiving alerts now: 1, not counting you.",
     );
     expect((await add("1", "SW1A 1AA", "Mum")).newUser).toBeUndefined();
 

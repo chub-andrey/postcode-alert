@@ -7,6 +7,7 @@ import {
   regionPage,
 } from "../ingest/ukhsa-health-alerts.js";
 import { coldWeatherPayment, WEATHER_ADVICE } from "./advice.js";
+import { b, esc, i as italic, link, quote } from "./html.js";
 import { when } from "./power.js";
 
 const ICONS: Record<HealthAlertLevel, string> = {
@@ -27,6 +28,11 @@ export const RANK: Record<HealthAlertLevel, number> = {
 const KIND_NAMES: Record<HealthAlertKind, string> = {
   cold: "Cold-Health Alert",
   heat: "Heat-Health Alert",
+};
+/** In a headline: "Amber cold-health alert". */
+const SHORT_NAMES: Record<HealthAlertKind, string> = {
+  cold: "cold-health alert",
+  heat: "heat-health alert",
 };
 
 /** What each level means, in UKHSA's words from its user guide, made short. */
@@ -64,8 +70,7 @@ export type HealthAlertItem =
   | { kind: "ended"; alert: HealthAlertKind; region: string };
 
 export interface HealthAlertRecipient {
-  /** e.g. ["Home — SW1A 1AA"] */
-  postcodes: string[];
+  postcodes: { label: string; postcode: string }[];
   /** UK date, YYYY-MM-DD, for the Cold Weather Payment season. */
   today: string;
 }
@@ -76,42 +81,61 @@ export function healthAlertMessage(
   now: Date,
 ): string {
   const name = KIND_NAMES[item.alert];
-  const where = `${item.region}: ${to.postcodes.join(", ")}`;
+  const labels = to.postcodes.map((p) => esc(p.label)).join(", ");
+  const postcodes = to.postcodes.map((p) => esc(p.postcode)).join(", ");
+  const region = esc(item.region);
   const footer = [
-    `Details: ${regionPage(item.alert, item.region)}`,
-    "Source: UK Health Security Agency. Contains public sector information licensed under the Open Government Licence v3.0.",
+    link(`Details on UKHSA`, regionPage(item.alert, item.region)),
+    "",
+    italic("UK Health Security Agency · Open Government Licence v3.0"),
   ];
   if (item.kind === "ended") {
-    return [`✅ The ${name} has ended for ${where}`, "", ...footer].join("\n");
+    return [
+      b(`✅ The ${name} has ended: ${labels}`),
+      `${region} · ${postcodes}`,
+      "",
+      ...footer,
+    ].join("\n");
   }
 
   const previous = item.previousLevel;
   const raised = previous !== null && RANK[item.level] > RANK[previous];
+  const short = SHORT_NAMES[item.alert];
   const heading =
     previous && previous !== item.level
-      ? `${raised ? "🔺" : "🔻"} ${name} ${raised ? "raised" : "lowered"} from ${LEVEL_NAMES[previous]} to ${LEVEL_NAMES[item.level]} for ${where}`
+      ? `${raised ? "🔺" : "🔻"} ${raised ? "Raised" : "Lowered"} from ${LEVEL_NAMES[previous]} to ${LEVEL_NAMES[item.level]}: ${short}, ${labels}`
       : item.kind === "changed"
-        ? `${ICONS[item.level]} ${LEVEL_NAMES[item.level]} ${name} for ${where}: new dates`
-        : `${ICONS[item.level]} ${LEVEL_NAMES[item.level]} ${name} for ${where}`;
+        ? `${ICONS[item.level]} New dates: ${LEVEL_NAMES[item.level]} ${short}, ${labels}`
+        : `${ICONS[item.level]} ${LEVEL_NAMES[item.level]} ${short}: ${labels}`;
   // What to do: on a new alert or a raised level, not on every change.
   const advise = item.kind === "new" || raised;
-  const advice = item.alert === "cold" ? COLD_ADVICE : WEATHER_ADVICE.heat;
+  const advice: { points: string[]; extra?: string; url: string } =
+    item.alert === "cold" ? COLD_ADVICE : WEATHER_ADVICE.heat;
+  const extra = advice.extra;
   const payment =
     advise && item.alert === "cold" ? coldWeatherPayment(to.today) : null;
   return [
-    heading,
-    `From ${when(item.validFrom, now)} until ${when(item.validTo, now)}`,
+    b(heading),
+    `${region} · ${postcodes} · from ${when(item.validFrom, now)} to ${when(item.validTo, now)}`,
+    advise ? `${advice.points[0]}.` : LEVEL_LINE[item.level],
     "",
-    ...item.text.split("\n"),
-    "",
-    LEVEL_LINE[item.level],
+    // UKHSA's text in full, in a quote: their words, not ours.
+    quote(
+      item.text
+        .split("\n")
+        .filter((l) => l.trim())
+        .map(esc),
+    ),
+    ...(advise ? [LEVEL_LINE[item.level]] : []),
     ...(advise
       ? [
           "",
-          "What to do:",
-          ...advice.points.map((p) => `• ${p}`),
-          ...("extra" in advice && advice.extra ? [advice.extra] : []),
-          `More: ${advice.url}`,
+          quote([
+            b("What to do"),
+            ...advice.points.map((p) => `• ${p}`),
+            ...(extra ? [extra] : []),
+            link("More on NHS", advice.url),
+          ]),
         ]
       : []),
     ...(payment ? ["", payment] : []),

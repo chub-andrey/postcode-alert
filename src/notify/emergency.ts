@@ -73,7 +73,7 @@ export async function notifyEmergencyAlerts(
       {
         text: first.details,
         place: first.place,
-        postcodes: group.map((r) => `${r.label} — ${r.postcode}`),
+        postcodes: group.map((r) => ({ label: r.label, postcode: r.postcode })),
         sentAt: first.valid_from,
         url: first.url,
       },

@@ -92,9 +92,10 @@ describe("notifyCheckIns", () => {
       {
         to: "1",
         text: [
-          "✅ All quiet: no alerts for your postcodes in the last month.",
-          "I'm still watching Home — SY10 8PG, Work — WR1 2NF for floods, power cuts, Met Office weather warnings and air pollution.",
-          "See what's happening now: /status",
+          "<b>✅ All quiet this month</b>",
+          "No alerts for Home (SY10 8PG), Work (WR1 2NF).",
+          "I'm still watching for floods, power cuts, severe weather and air pollution.",
+          "What's happening now: /status",
         ].join("\n"),
       },
     ]);

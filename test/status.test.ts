@@ -107,25 +107,18 @@ describe("/status summary", () => {
 
     expect(statusMessage(status!, NOW)).toBe(
       [
-        "📍 Mum — B37 7JL, now",
+        "<b>📍 Mum · B37 7JL</b>",
+        "<i>Checked 13:57</i>",
         "",
-        "🌊 Floods: no warnings in force.",
-        "🕒 Updated 13:57 · next about 14:02",
+        "🟢 Floods: no warnings in force",
+        "🟢 Weather: no Met Office warnings",
+        "🟢 Cold-health alert: none",
+        "⚡ <b>Power: power cut</b> since 09:10 yesterday, 1 home off. Expected back: not known yet (NGED file 13:31)",
+        "🟢 Air: Low today (2/10), Low tomorrow (2/10)",
         "",
-        "🌦 Weather: no Met Office warnings.",
-        "🗺 Met Office warnings map: https://weather.metoffice.gov.uk/warnings-and-advice/uk-warnings",
-        "🥶 Cold-health alert (UKHSA): none.",
-        // Polled every 2 minutes: the next poll (13:59) is already due, so no time is promised.
-        "🕒 Updated 13:57",
-        "",
-        "⚡ Power: power cut since 09:10 yesterday, 1 home off. Expected back: not known yet.",
-        "🗺 Your network operator: National Grid Electricity Distribution, https://powercuts.nationalgrid.co.uk/",
-        "🕒 Updated 13:57 (NGED file 13:31) · next about 14:02",
-        "",
-        "💨 Air pollution: Low today (2 out of 10), Low tomorrow (2 out of 10).",
-        "🕒 Forecast issued 06:00 today · next about 06:00 tomorrow",
-        "",
-        "📻 If the internet or power goes down: BBC Radio WM, 95.6 FM",
+        '<blockquote><a href="https://weather.metoffice.gov.uk/warnings-and-advice/uk-warnings">🗺 Met Office warnings map</a>',
+        '⚡ Network operator: <a href="https://powercuts.nationalgrid.co.uk/">National Grid Electricity Distribution</a>',
+        "📻 No internet or power: <b>BBC Radio WM 95.6 FM</b></blockquote>",
       ].join("\n"),
     );
   });
@@ -166,11 +159,11 @@ describe("/status summary", () => {
       statusMessage((await postcodeStatus(db, ids[0]!, userId, NOW))!, NOW);
 
     expect(await status()).toContain(
-      "🌦 Weather: Amber warning of wind, from 06:00 tomorrow until 21:00 tomorrow.\n🗺 Met Office warnings map: https://weather.metoffice.gov.uk/warnings-and-advice/uk-warnings\n",
+      "🟠 <b>Weather: Amber wind warning</b>, from 06:00 tomorrow until 21:00 tomorrow\n",
     );
     await recordFailure(db, "met_office", new Error("HTTP 403"));
     expect(await status()).toContain(
-      "until 21:00 tomorrow. Met Office not responding right now.\n",
+      "until 21:00 tomorrow (Met Office not responding right now)\n",
     );
   });
 
@@ -185,7 +178,7 @@ describe("/status summary", () => {
       NOW,
     );
 
-    expect(text).toContain("Expected back: 13:00 today (overdue).");
+    expect(text).toContain("Expected back: 13:00 today (overdue)");
   });
 
   it("says when a feed is not working instead of 'all clear'", async () => {
@@ -202,11 +195,11 @@ describe("/status summary", () => {
     );
 
     expect(text).toContain(
-      "🌊 Floods: no data right now (Environment Agency not responding).",
+      "⚪ Floods: no data right now (Environment Agency not responding)",
     );
     // Only this postcode's own operator counts: the others are not its feeds.
     expect(text).toContain(
-      "⚡ Power: no data right now (National Grid Electricity Distribution not responding).",
+      "⚪ Power: no data right now (National Grid Electricity Distribution not responding)",
     );
 
     await recordSuccess(db, "nged");
@@ -215,7 +208,7 @@ describe("/status summary", () => {
       (await postcodeStatus(db, ids[0]!, userId, NOW))!,
       NOW,
     );
-    expect(othersDown).toContain("⚡ Power: no power cuts reported.\n");
+    expect(othersDown).toContain("🟢 Power: no cuts reported");
   });
 
   it("is honest about coverage", async () => {
@@ -224,10 +217,13 @@ describe("/status summary", () => {
       statusMessage((await postcodeStatus(db, ids[0]!, userId, NOW))!, NOW);
 
     expect(await status()).toContain(
-      "🌊 Floods: not available here yet (England only for now).",
+      "⚪ Floods: not available here yet (England only for now)",
     );
     expect(await status()).toContain(
-      "⚡ Power: no power cuts reported.\n🗺 Your network operator: National Grid Electricity Distribution, https://powercuts.nationalgrid.co.uk/\n🕒 Updated 13:57 (NGED file 13:31)",
+      "🟢 Power: no cuts reported (NGED file 13:31)",
+    );
+    expect(await status()).toContain(
+      '⚡ Network operator: <a href="https://powercuts.nationalgrid.co.uk/">National Grid Electricity Distribution</a>',
     );
 
     // Chester is SP Energy Networks', whose power cuts we do not read yet.
@@ -235,14 +231,10 @@ describe("/status summary", () => {
       "UPDATE subscriptions SET location = ST_MakePoint(-2.8916, 53.1934)::geography",
     );
     expect(await status()).toContain(
-      [
-        "",
-        "⚡ Power cuts: not covered in your area yet.",
-        "🗺 Your network operator: SP Energy Networks, https://www.spenergynetworks.co.uk/pages/power_cuts.aspx",
-        "Power cut? Call 105 (free).",
-        "",
-        "💨",
-      ].join("\n"),
+      "⚪ Power cuts: not covered in your area yet. Power cut? Call <b>105</b> (free).",
+    );
+    expect(await status()).toContain(
+      '⚡ Network operator: <a href="https://www.spenergynetworks.co.uk/pages/power_cuts.aspx">SP Energy Networks</a>',
     );
 
     // Northern Ireland is outside NESO's areas: NIE Networks, by country.
@@ -250,7 +242,7 @@ describe("/status summary", () => {
       "UPDATE subscriptions SET location = ST_MakePoint(-5.93, 54.597)::geography, country = 'Northern Ireland'",
     );
     expect(await status()).toContain(
-      "⚡ Power cuts: not covered in your area yet.\n🗺 Your network operator: NIE Networks, https://powercheck.nienetworks.co.uk/\n",
+      '⚡ Network operator: <a href="https://powercheck.nienetworks.co.uk/">NIE Networks</a>',
     );
 
     // Somewhere we know no operator for: no link rather than a guess.
@@ -258,8 +250,9 @@ describe("/status summary", () => {
       "UPDATE subscriptions SET location = ST_MakePoint(-6.3, 49.6)::geography, country = 'England'",
     );
     expect(await status()).toContain(
-      "⚡ Power cuts: not covered in your area yet.\nPower cut? Call 105 (free).",
+      "⚪ Power cuts: not covered in your area yet. Power cut? Call <b>105</b> (free).",
     );
+    expect(await status()).not.toContain("Network operator");
   });
 });
 
@@ -310,7 +303,7 @@ describe("/status summary, more cases", () => {
     );
 
     expect(text).toContain(
-      "🌊 Floods: Flood Warning in force — River Test at Home.",
+      "🚨 <b>Floods: Flood Warning in force</b>\nRiver Test at Home",
     );
   });
 
@@ -332,7 +325,7 @@ describe("/status summary, more cases", () => {
     );
 
     expect(text).toContain(
-      "⚡ Power: planned power cut until 16:30 today, 57 homes off.",
+      "🔧 <b>Power: planned cut</b> until 16:30 today, 57 homes off",
     );
   });
 
@@ -346,7 +339,7 @@ describe("/status summary, more cases", () => {
     );
 
     expect(text).toContain(
-      "💨 Air pollution: no forecast right now (Defra not responding).",
+      "⚪ Air: no forecast right now (Defra not responding)",
     );
   });
 
@@ -373,7 +366,7 @@ describe("/status summary, more cases", () => {
     ]);
   });
 
-  it("says 'not yet' before any data has arrived, and promises no next update", async () => {
+  it("says 'not yet' before any data has arrived", async () => {
     await db.query("TRUNCATE feed_health, aq_points");
     const { userId, ids } = await subscribe();
 
@@ -382,12 +375,13 @@ describe("/status summary, more cases", () => {
       NOW,
     );
 
+    expect(text).toContain("<i>Checked not yet</i>");
     expect(text).toContain(
-      "🌊 Floods: no data right now (Environment Agency not responding).\n🕒 Updated not yet\n",
+      "⚪ Floods: no data right now (Environment Agency not responding)",
     );
-    expect(text).toContain("🕒 Updated not yet (NGED file 13:31)\n");
-    expect(text).toMatch(/🕒 Forecast issued not yet$/);
-    expect(text).not.toContain("next about");
+    expect(text).toContain(
+      "⚪ Air: no forecast right now (Defra not responding)",
+    );
   });
 });
 
@@ -405,7 +399,9 @@ describe("/status in the bot", () => {
 
   it("answers at once when there is one postcode", async () => {
     const { chat } = await subscribe();
-    expect((await bot().status(chat)).text).toMatch(/^📍 Mum — B37 7JL, now\n/);
+    expect((await bot().status(chat)).text).toMatch(
+      /^<b>📍 Mum · B37 7JL<\/b>\n/,
+    );
   });
 
   it("offers buttons when there are several, and shows the one pressed", async () => {
@@ -421,7 +417,7 @@ describe("/status in the bot", () => {
       ids.map((id) => `st:${id}`),
     );
     expect((await bot().callback(chat, `st:${ids[1]}`)).edit).toMatch(
-      /^📍 Place 1 — B37 7JQ, now\n/,
+      /^<b>📍 Place 1 · B37 7JQ<\/b>\n/,
     );
   });
 

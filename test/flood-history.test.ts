@@ -143,7 +143,7 @@ describe("floodHistoryFor", () => {
       severe: { count: 1, last: "2016-01-05" },
     });
     expect(floodHistoryLine(history)).toBe(
-      "🕘 Past floods: 7 Flood Warnings for this area since 2006, the last in November 2026. Also 1 Severe Flood Warning since 2006, in January 2016. (Environment Agency records)",
+      "🕘 Past floods: 7 Flood Warnings for this area since 2006, the last in November 2026. Also 1 Severe Flood Warning since 2006, in January 2016. <i>(Environment Agency records)</i>",
     );
   });
 
@@ -157,7 +157,7 @@ describe("floodHistoryFor", () => {
     );
 
     expect(floodHistoryLine(history)).toBe(
-      "🕘 Past floods: 31 Flood Alerts for this wider area since 2006, the last in December 2025. (Environment Agency records)",
+      "🕘 Past floods: 31 Flood Alerts for this wider area since 2006, the last in December 2025. <i>(Environment Agency records)</i>",
     );
   });
 
@@ -171,7 +171,7 @@ describe("floodHistoryFor", () => {
     );
 
     expect(floodHistoryLine(history)).toBe(
-      "🕘 Past floods: no Flood Warnings for this area since 2006. (Environment Agency records)",
+      "🕘 Past floods: no Flood Warnings for this area since 2006. <i>(Environment Agency records)</i>",
     );
   });
 
@@ -198,7 +198,7 @@ describe("floodHistoryFor", () => {
         severe: { count: 0, last: null },
       }),
     ).toBe(
-      "🕘 Past floods: 1 Flood Warning for this area since 2006, in February 2008. (Environment Agency records)",
+      "🕘 Past floods: 1 Flood Warning for this area since 2006, in February 2008. <i>(Environment Agency records)</i>",
     );
   });
 });

@@ -1,3 +1,4 @@
+import { plainText } from "../messages/html.js";
 import type { Channel } from "./channel.js";
 
 /** Prints messages instead of sending them: for trying the core before a real channel exists. */
@@ -7,7 +8,7 @@ export function consoleChannel(
   return {
     name: "console",
     async send(channelUserId, text) {
-      print(`── to ${channelUserId} ──\n${text}\n`);
+      print(`── to ${channelUserId} ──\n${plainText(text)}\n`);
     },
   };
 }

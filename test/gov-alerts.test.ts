@@ -220,16 +220,17 @@ describe("notifyEmergencyAlerts", () => {
     expect(box.sent.map((m) => m.to)).toEqual([truro]);
     expect(box.sent.map((m) => m.to)).not.toContain(london);
     const text = box.sent[0]!.text;
-    expect(text.split("\n")[0]).toBe(
-      "🚨 Emergency Alert for Cornwall: Home — TR1 1AA, Mum — TR18 2AA",
-    );
+    expect(text.split("\n").slice(0, 2)).toEqual([
+      "<b>🚨 EMERGENCY ALERT: Cornwall</b>",
+      "For Home (TR1 1AA), Mum (TR18 2AA) · sent 17:00 today",
+    ]);
     expect(text).toContain(
       "A RED warning for wind has been issued to large parts of Cornwall.",
     );
     expect(text).toContain(
-      "The UK government sent this to phones in Cornwall at 17:00 today.",
+      "It applies to you even if your phone did not show it. In danger: call <b>999</b>.",
     );
-    expect(text).toContain(`Official page: ${CORNWALL}`);
+    expect(text).toContain(`<a href="${CORNWALL}">Official page on GOV.UK</a>`);
 
     // Never twice, even when the feed is read again.
     await pollGovAlerts(db, answer(liveFeed(CORNWALL)));
@@ -270,7 +271,7 @@ describe("notifyEmergencyAlerts", () => {
       [bristol, devon].sort(),
     );
     expect(darragh.sent.find((m) => m.to === bristol)!.text).toMatch(
-      /^🚨 Emergency Alert for Bristol, City of:/,
+      /^<b>🚨 EMERGENCY ALERT: Bristol, City of<\/b>/,
     );
 
     // The next feed shows Storm Darragh stopped and the wildfire alert for England and Wales.
@@ -284,7 +285,7 @@ describe("notifyEmergencyAlerts", () => {
       [wales, bristol, devon].sort(),
     );
     expect(fire.sent.find((m) => m.to === wales)!.text).toMatch(
-      /^🚨 Emergency Alert for Wales:/,
+      /^<b>🚨 EMERGENCY ALERT: Wales<\/b>/,
     );
     expect(fire.sent.map((m) => m.to)).not.toContain(scotland);
   });

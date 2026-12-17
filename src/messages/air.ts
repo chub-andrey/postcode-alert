@@ -3,6 +3,7 @@
 
 import type { DaqiBand } from "../ingest/defra-air-quality.js";
 import { AIR_ADVICE } from "./advice.js";
+import { b, esc, i as italic } from "./html.js";
 
 export interface AirDay {
   date: string;
@@ -33,29 +34,41 @@ export function airMessage(
   pointName: string,
   today: string,
 ): string {
-  const where = `${to.label} (${to.postcode})`;
-  const source = `Source: Defra UK-AIR forecast for ${placeName(pointName)}`;
-  const dayLines = days.map(
-    (d) =>
-      `${dayName(d.date, today)}: ${d.index} out of 10 (${BAND_NAMES[d.band]})`,
+  const label = esc(to.label);
+  const source = italic(
+    `Defra UK-AIR forecast for ${esc(placeName(pointName))}`,
   );
+  const dayText = days
+    .map(
+      (d) => `${dayName(d.date, today)} ${d.index}/10 (${BAND_NAMES[d.band]})`,
+    )
+    .join(", ");
+  const second = `${esc(to.postcode)} · ${dayText}`;
 
   if (change === "improving") {
     return [
-      `✅ Air quality improving — ${where}`,
+      b(`✅ Air quality improving: ${label}`),
+      second,
       `Air pollution is forecast back to ${BAND_NAMES[worst]}.`,
-      ...dayLines,
       "",
       source,
     ].join("\n");
   }
   const heading =
     change === "raised"
-      ? `🔺 Air pollution forecast raised to ${BAND_NAMES[worst]} — ${where}`
+      ? `🔺 Air pollution raised to ${BAND_NAMES[worst]}: ${label}`
       : change === "lowered"
-        ? `🔻 Air pollution forecast lowered to ${BAND_NAMES[worst]} — ${where}`
-        : `💨 ${BAND_NAMES[worst]} air pollution forecast — ${where}`;
-  return [heading, ...dayLines, "", AIR_ADVICE, "", source].join("\n");
+        ? `🔻 Air pollution lowered to ${BAND_NAMES[worst]}: ${label}`
+        : `💨 ${BAND_NAMES[worst]} air pollution: ${label}`;
+  return [
+    b(heading),
+    second,
+    "Try to cut your exposure, especially if you have symptoms.",
+    "",
+    AIR_ADVICE,
+    "",
+    source,
+  ].join("\n");
 }
 
 /** The postcode card's air quality line. */
@@ -66,7 +79,7 @@ export function airCardLine(
     return "💨 Air pollution: no forecast yet. I'll tell you if it's forecast to be High.";
   }
   const km = Math.max(1, Math.round(point.metres / 1000));
-  return `💨 Air pollution today: ${BAND_NAMES[point.today.band]} (${point.today.index} out of 10). Forecast for ${placeName(point.name)}, ${km} km away. I'll tell you if it's forecast to be High.`;
+  return `💨 Air pollution today: ${BAND_NAMES[point.today.band]} (${point.today.index} out of 10). Forecast for ${esc(placeName(point.name))}, ${km} km away. I'll tell you if it's forecast to be High.`;
 }
 
 /** "SHREWSBURY (SHROPSHIRE)" → "Shrewsbury (Shropshire)". */
@@ -76,14 +89,6 @@ export function placeName(name: string): string {
     .replace(/(^|[\s(\-'])\p{L}/gu, (m) => m.toUpperCase());
 }
 
-const longDate = new Intl.DateTimeFormat("en-GB", {
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-  timeZone: "UTC",
-});
-
 function dayName(date: string, today: string): string {
-  const text = longDate.format(new Date(`${date}T12:00:00Z`)).replace(",", "");
-  return date === today ? `Today, ${text}` : `Tomorrow, ${text}`;
+  return date === today ? "today" : "tomorrow";
 }

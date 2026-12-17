@@ -64,7 +64,7 @@ Postcodes that show each case (checked on 15 December 2026; live warnings change
 2. Put its token in `.env` as `TELEGRAM_BOT_TOKEN=...`.
 3. `npm run bot`, then open the bot in Telegram and press Start.
 
-The bot sets its own description, about text and command menu on start. It also polls flood warnings every 5 minutes and sends alerts, so do not run `npm run poll` at the same time. Only one copy of the bot may run per token. Bot texts live in `src/messages/bot.ts`.
+The bot sets its own description, about text and command menu on start. It also polls flood warnings every 5 minutes and sends alerts, so do not run `npm run poll` at the same time. Only one copy of the bot may run per token. Bot texts live in `src/messages/bot.ts`. Messages use Telegram's HTML formatting: a bold first line with the hazard and the place's name, the postcode and times under it, then what to do. Official texts and advice sit in quotes, and links are words rather than bare addresses. Every value from a feed or a person is escaped (`src/messages/html.ts`); if Telegram still rejects the formatting, the same message goes as plain text.
 
 `/status` says "Power cuts: not covered in your area yet" where the postcode's network operator is one we do not read yet (SP Energy Networks, Electricity North West, Northern Ireland). The operator comes from NESO's approximate licence area boundaries in `data/network-areas.geojson` (Supported by National Energy SO Open Data).
 
