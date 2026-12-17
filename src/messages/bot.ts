@@ -17,10 +17,18 @@ export const BOT_COMMANDS = [
   { command: "status", description: "What's happening at your postcodes now" },
   { command: "support", description: "What help you can get" },
   { command: "list", description: "Your postcodes" },
+  { command: "home", description: "Set your home's exact spot" },
   { command: "remove", description: "Stop alerts for one postcode" },
   { command: "delete", description: "Delete all your data" },
   { command: "help", description: "How this bot works" },
 ];
+
+/** A button naming one of the person's postcodes. */
+export const postcodeButton = (label: string, postcode: string) =>
+  `${label} — ${postcode}`;
+
+/** Under flood alerts for postcodes on the edge of a flood area. */
+export const HOME_BUTTON_TEXT = "Is this really about my house?";
 
 export const text = {
   welcome:
@@ -28,7 +36,7 @@ export const text = {
     "Send me a postcode to start, e.g. SW1A 1AA.",
   help:
     "Send a postcode to add it (up to 5). I'll ask what to call it, e.g. Home or Mum.\n\n" +
-    "/status – what's happening at your postcodes now\n/support – what help you can get (power cut payments, after a flood)\n/list – your postcodes\n/remove – stop alerts for one postcode\n/delete – delete all your data\n\n" +
+    "/status – what's happening at your postcodes now\n/support – what help you can get (power cut payments, after a flood)\n/list – your postcodes\n/home – set your home's exact spot, for postcodes on the edge of a flood area\n/remove – stop alerts for one postcode\n/delete – delete all your data\n\n" +
     "I only message you when something affects your postcodes, and once a month if all has been quiet, so you know I am still watching.",
   askLabel: (postcode: string) =>
     `${postcode}: found. What should I call it? Send a short name, e.g. Home, Mum or Work.`,
@@ -85,7 +93,51 @@ export const text = {
     "Done. All your data is deleted. Send /start if you want to use me again.",
   nothingToDelete:
     "There's nothing to delete: I don't hold any data about you.",
+
+  // --- The home's exact spot (only for postcodes on the edge of a flood area) ---
+  homeOffer:
+    "📍 This postcode is on the edge of a flood area: some homes are in it, some are not. Send your home's exact spot and flood alerts will be about your house, not the whole postcode. Only that one point is kept.",
+  homeSet: "📍 Set my home's spot",
+  homeSkip: "Skip",
+  homeSkipped:
+    "OK, I'll go by the postcode. You can set your home's spot any time with /home.",
+  homePick: "Which postcode is your home's spot for?",
+  homeAsk: (label: string, postcode: string) =>
+    [
+      `Send the spot of your home for ${label} — ${postcode}:`,
+      '• At home now? Tap "📍 Send where I am now" below.',
+      "• Not at home? Tap 📎, choose Location, move the pin onto your house and send it.",
+      "",
+      "Only this one point is kept, and it is deleted when you remove the postcode. /cancel to stop.",
+    ].join("\n"),
+  homeSendNow: "📍 Send where I am now",
+  homeWaiting:
+    "Send a location (📎, then Location), or /cancel to keep going by the postcode.",
+  homeTooFar: (postcode: string, km: string) =>
+    `That spot is ${km} km from ${postcode}. Send the spot of your home at that postcode, or /cancel.`,
+  homeSaved: (label: string, postcode: string, flood: FloodStatus) =>
+    [
+      `✅ Saved your home's spot for ${label} — ${postcode}.`,
+      homeFlood(flood),
+    ].join("\n"),
+  homeNotAsked: "To set your home's exact spot, send /home.",
 };
+
+/** What the home's own spot means for flood alerts. A hint, never a promise of safety. */
+function homeFlood(flood: FloodStatus): string {
+  switch (flood) {
+    case "in_warning_area":
+      return "🌊 Your home is in a flood warning area: you'll get flood alerts for it.";
+    case "in_alert_area":
+      return "🌊 Your home is in a wide flood alert area: you'll get flood alerts for it.";
+    case "not_in_area":
+      return "🌊 Your home's spot is outside the Environment Agency's flood areas, so flood alerts for the postcode won't come here. Water can still reach places outside them: if it is rising near you, follow local advice.";
+    case "unavailable":
+      return "🌊 Flood alerts are not available here yet (England only for now).";
+    case "unknown":
+      return "🌊 I couldn't check flood areas just now. I'll try again shortly.";
+  }
+}
 
 const PREPARE = "ℹ️ Get ready: https://www.gov.uk/prepare-for-flooding";
 

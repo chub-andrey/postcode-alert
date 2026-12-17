@@ -102,10 +102,20 @@ describe("BotLogic", () => {
         "💨 Air pollution: no forecast yet. I'll tell you if it's forecast to be High.",
         "",
         "📻 If the internet or power goes down: BBC Radio London, 94.9 FM",
+        "",
+        // SW1A 1AA is 27 m from the area's edge: its own homes may be in or out.
+        "📍 This postcode is on the edge of a flood area: some homes are in it, some are not. Send your home's exact spot and flood alerts will be about your house, not the whole postcode. Only that one point is kept.",
       ].join("\n"),
     );
     expect(reply.buttons).toEqual([
       [{ text: "What help can I get?", data: "help" }],
+      [
+        {
+          text: "📍 Set my home's spot",
+          data: expect.stringMatching(/^home:\d+$/),
+        },
+        { text: "Skip", data: expect.stringMatching(/^home-skip:\d+$/) },
+      ],
     ]);
     expect((await logic.list("1")).text).toBe(
       "Your postcodes:\n• Home — SW1A 1AA: flood warning area",

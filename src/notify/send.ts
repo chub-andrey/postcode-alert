@@ -1,4 +1,5 @@
 import { HELP_BUTTON_TEXT } from "../messages/advice.js";
+import { HOME_BUTTON_TEXT } from "../messages/bot.js";
 import type pg from "pg";
 import {
   type Channel,
@@ -10,6 +11,11 @@ import {
 export const HELP_BUTTON: ChannelButton[][] = [
   [{ text: HELP_BUTTON_TEXT, data: "help" }],
 ];
+
+/** Under flood alerts for a postcode on the edge of a flood area: set the home's own spot. */
+export function homeButton(subscriptionId: string): ChannelButton[][] {
+  return [[{ text: HOME_BUTTON_TEXT, data: `home:${subscriptionId}` }]];
+}
 
 // Sends one message to one person. Never throws: one failure must not stop a round.
 

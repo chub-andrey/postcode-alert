@@ -1,6 +1,10 @@
 import type pg from "pg";
-import { checkFloodRelevance, floodAreaNamesNear } from "../flood-relevance.js";
-import { text } from "../messages/bot.js";
+import {
+  checkFloodRelevance,
+  floodAreaNamesNear,
+  shouldAskForHome,
+} from "../flood-relevance.js";
+import { postcodeButton, text } from "../messages/bot.js";
 import { airCardLine } from "../messages/air.js";
 import { radioLine } from "../messages/radio.js";
 import { FLOOD_RE, FLOOD_SIGN_UP, helpMessage } from "../messages/advice.js";
@@ -33,6 +37,8 @@ export interface Button {
 export interface Reply {
   text: string;
   buttons?: Button[][];
+  /** A keyboard under the text box: a button that sends the location, or remove it. */
+  keyboard?: "location" | "remove";
 }
 
 export interface CallbackResult {
@@ -54,11 +60,18 @@ export type PendingPostcodes = Map<
   Extract<PostcodeLookup, { status: "found" }>
 >;
 
+/** Chats asked for their home's spot, with the subscription it is for. Outlives one update. */
+export type PendingHomes = Map<string, string>;
+
+/** A home spot further than this from its postcode is a mistake, not the house. */
+export const HOME_MAX_METRES = 2_000;
+
 interface Deps {
   /** The current time; tests pin it. */
   now?: () => Date;
   /** Shared across updates; each update gets a new BotLogic. */
   pending?: PendingPostcodes;
+  pendingHomes?: PendingHomes;
   lookup?: (input: string) => Promise<PostcodeLookup>;
   fetchFn?: Fetch;
 }
@@ -68,6 +81,7 @@ const CHANNEL = "telegram";
 export class BotLogic {
   /** In memory: fine for a test bot (a restart forgets a half-added postcode). */
   private readonly pending: PendingPostcodes;
+  private readonly pendingHomes: PendingHomes;
   private readonly lookup: (input: string) => Promise<PostcodeLookup>;
   private readonly fetchFn: Fetch;
   private readonly now: () => Date;
@@ -77,6 +91,7 @@ export class BotLogic {
     deps: Deps = {},
   ) {
     this.pending = deps.pending ?? new Map();
+    this.pendingHomes = deps.pendingHomes ?? new Map();
     this.now = deps.now ?? (() => new Date());
     this.lookup = deps.lookup ?? ((input) => lookupPostcode(input));
     this.fetchFn = deps.fetchFn ?? fetch;
@@ -85,6 +100,7 @@ export class BotLogic {
   async start(chatId: string): Promise<Reply> {
     await findOrCreateUser(this.db, CHANNEL, chatId);
     this.pending.delete(chatId);
+    this.pendingHomes.delete(chatId);
     return { text: text.welcome };
   }
 
@@ -113,7 +129,94 @@ export class BotLogic {
 
   cancel(chatId: string): Reply {
     this.pending.delete(chatId);
-    return { text: text.cancelled };
+    const wasHome = this.pendingHomes.delete(chatId);
+    return wasHome
+      ? { text: text.cancelled, keyboard: "remove" }
+      : { text: text.cancelled };
+  }
+
+  /** /home: which postcode the home's spot is for (at once if there is only one). */
+  async home(chatId: string): Promise<Reply> {
+    const subs = await this.subscriptionsOf(chatId);
+    if (subs.length === 0) return { text: text.noPostcodes };
+    if (subs.length === 1) return this.askHome(chatId, subs[0]!.id);
+    return {
+      text: text.homePick,
+      buttons: subs.map((s) => [
+        { text: postcodeButton(s.label, s.postcode), data: `home:${s.id}` },
+      ]),
+    };
+  }
+
+  private async askHome(
+    chatId: string,
+    subscriptionId: string,
+  ): Promise<Reply> {
+    const sub = await this.ownSubscription(chatId, subscriptionId);
+    if (!sub) return { text: text.alreadyGone };
+    this.pending.delete(chatId);
+    this.pendingHomes.set(chatId, sub.id);
+    return {
+      text: text.homeAsk(sub.label, sub.postcode),
+      keyboard: "location",
+    };
+  }
+
+  /** A location sent in the chat: the home's spot, if we asked for one. */
+  async location(
+    chatId: string,
+    latitude: number,
+    longitude: number,
+  ): Promise<{ reply: Reply; changed: boolean }> {
+    const subscriptionId = this.pendingHomes.get(chatId);
+    if (!subscriptionId)
+      return { reply: { text: text.homeNotAsked }, changed: false };
+    const userId = await this.userId(chatId);
+    const found = await this.db.query<{
+      label: string;
+      postcode: string;
+      metres: number;
+    }>(
+      `SELECT label, postcode,
+              ST_Distance(location, ST_MakePoint($3, $4)::geography) AS metres
+       FROM subscriptions WHERE id = $1 AND user_id = $2`,
+      [subscriptionId, userId, longitude, latitude],
+    );
+    const sub = found.rows[0];
+    if (!sub) {
+      this.pendingHomes.delete(chatId);
+      return {
+        reply: { text: text.alreadyGone, keyboard: "remove" },
+        changed: false,
+      };
+    }
+    if (sub.metres > HOME_MAX_METRES) {
+      return {
+        reply: {
+          text: text.homeTooFar(sub.postcode, (sub.metres / 1000).toFixed(1)),
+        },
+        changed: false,
+      };
+    }
+    await this.db.query(
+      `UPDATE subscriptions
+       SET home_location = ST_MakePoint($2, $3)::geography, home_set_at = $4
+       WHERE id = $1`,
+      [subscriptionId, longitude, latitude, this.now()],
+    );
+    this.pendingHomes.delete(chatId);
+    const flood = await checkFloodRelevance(
+      this.db,
+      subscriptionId,
+      this.fetchFn,
+    );
+    return {
+      reply: {
+        text: text.homeSaved(sub.label, sub.postcode, flood),
+        keyboard: "remove",
+      },
+      changed: true,
+    };
   }
 
   /** Any plain text: a label if we asked for one, otherwise a postcode. */
@@ -121,6 +224,8 @@ export class BotLogic {
     chatId: string,
     message: string,
   ): Promise<{ reply: Reply; added: boolean }> {
+    if (this.pendingHomes.has(chatId))
+      return { reply: { text: text.homeWaiting }, added: false };
     const found = this.pending.get(chatId);
     if (found) return this.label(chatId, found, message);
 
@@ -208,6 +313,8 @@ export class BotLogic {
               )
             : [];
         const { label: saved, postcode } = result.subscription;
+        // Only on the edge of a flood area can the home's own spot change anything.
+        const askHome = await shouldAskForHome(this.db, result.subscription.id);
         return {
           reply: {
             text: [
@@ -238,10 +345,25 @@ export class BotLogic {
               radioLine(
                 await radioForSubscription(this.db, result.subscription.id),
               ),
+              askHome ? text.homeOffer : null,
             ]
               .filter((part) => part !== null)
               .join("\n\n"),
-            buttons: HELP_BUTTON,
+            buttons: askHome
+              ? [
+                  ...HELP_BUTTON,
+                  [
+                    {
+                      text: text.homeSet,
+                      data: `home:${result.subscription.id}`,
+                    },
+                    {
+                      text: text.homeSkip,
+                      data: `home-skip:${result.subscription.id}`,
+                    },
+                  ],
+                ]
+              : HELP_BUTTON,
           },
           added: true,
         };
@@ -273,7 +395,7 @@ export class BotLogic {
     return {
       text: text.removePick,
       buttons: subs.map((s) => [
-        { text: `${s.label} — ${s.postcode}`, data: `rm:${s.id}` },
+        { text: postcodeButton(s.label, s.postcode), data: `rm:${s.id}` },
       ]),
     };
   }
@@ -287,7 +409,7 @@ export class BotLogic {
     return {
       text: text.statusPick,
       buttons: subs.map((s) => [
-        { text: `${s.label} — ${s.postcode}`, data: `st:${s.id}` },
+        { text: postcodeButton(s.label, s.postcode), data: `st:${s.id}` },
       ]),
     };
   }
@@ -360,6 +482,20 @@ export class BotLogic {
         reply: await this.support(chatId),
         subscriptionsChanged: false,
       };
+    // Under the card and flood alerts: the message stays, the question comes as a new one.
+    const home = /^home:(\d+)$/.exec(data);
+    if (home)
+      return {
+        edit: null,
+        reply: await this.askHome(chatId, home[1]!),
+        subscriptionsChanged: false,
+      };
+    if (/^home-skip:\d+$/.test(data))
+      return {
+        edit: null,
+        reply: { text: text.homeSkipped },
+        subscriptionsChanged: false,
+      };
     return none;
   }
 
@@ -369,6 +505,14 @@ export class BotLogic {
       [CHANNEL, chatId],
     );
     return row.rows[0]?.id ?? null;
+  }
+
+  private async ownSubscription(chatId: string, subscriptionId: string) {
+    return (
+      (await this.subscriptionsOf(chatId)).find(
+        (s) => s.id === subscriptionId,
+      ) ?? null
+    );
   }
 
   private async subscriptionsOf(chatId: string) {
