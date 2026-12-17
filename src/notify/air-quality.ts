@@ -93,7 +93,9 @@ export async function notifyAirQuality(
       row.point_name,
       today,
     );
-    if ((await sendTo(db, options.channels, row, text)) !== "sent") {
+    if (
+      (await sendTo(db, options.channels, row, "air_quality", text)) !== "sent"
+    ) {
       result.failed++;
       continue;
     }

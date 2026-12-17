@@ -116,7 +116,14 @@ export async function notifyPowerCuts(
       powerOperator(first.source),
     );
     if (
-      (await sendTo(db, options.channels, first, text, HELP_BUTTON)) !== "sent"
+      (await sendTo(
+        db,
+        options.channels,
+        first,
+        "power_cut",
+        text,
+        HELP_BUTTON,
+      )) !== "sent"
     ) {
       result.failed++;
       continue;

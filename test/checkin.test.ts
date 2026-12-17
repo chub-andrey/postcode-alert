@@ -137,6 +137,7 @@ describe("notifyCheckIns", () => {
       db,
       box.channels,
       { channel: "telegram", channel_user_id: "1" },
+      "flood",
       "alert",
     );
 

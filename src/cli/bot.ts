@@ -23,6 +23,9 @@ import { pollHealthAlerts } from "../ingest/poll-ukhsa.js";
 import { pollGovAlerts } from "../ingest/poll-gov-alerts.js";
 import { notifyCheckIns } from "../notify/checkin.js";
 import { FEEDS } from "../feeds.js";
+import { weeklyMetricsReport } from "../maintainer/weekly.js";
+import { metricsMessage } from "../messages/maintainer.js";
+import { weekMetrics } from "../metrics.js";
 import { osmTiles } from "../map/render.js";
 import { osmRoads } from "../ingest/osm-roads.js";
 import { recheckHomeRisks } from "../home-risk.js";
@@ -131,6 +134,15 @@ const bot = createTelegramBot({
   token,
   pool,
   tiles,
+  maintainerChat,
+  stats: async () => {
+    const client = await pool.connect();
+    try {
+      return metricsMessage(await weekMetrics(client));
+    } finally {
+      client.release();
+    }
+  },
   // A new postcode may already be under a warning: send it now, not in 5 minutes.
   onSubscriptionsChanged: () => serially(sendDue),
   onError: (err) =>
@@ -257,6 +269,7 @@ async function round(): Promise<void> {
       await recheckUnknownFloodStatus(c);
       await fillMissingPlaces(c);
       await recheckHomeRisks(c);
+      await weeklyMetricsReport(c, toMaintainer);
     });
     if (Date.now() - lastHealthFetch >= HEALTH_INTERVAL_MS) {
       lastHealthFetch = Date.now();

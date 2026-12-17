@@ -168,6 +168,7 @@ export async function notifyFloods(
       db,
       options.channels,
       first,
+      "flood",
       floodMessage({ ...first, radio: radioForRow(first) }, items),
       first.ask_home
         ? [...HELP_BUTTON, ...homeButton(first.subscription_id)]
