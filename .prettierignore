@@ -3,3 +3,5 @@ coverage/
 package-lock.json
 test/fixtures/**/*.json
 data/
+reports/
+.stryker-tmp/

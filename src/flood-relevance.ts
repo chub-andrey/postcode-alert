@@ -250,7 +250,7 @@ export async function floodPointInside(
 
 /**
  * How far the postcode's (or home's) own point is from the nearest flood area of this kind,
- * in whole metres: 0 inside it, null with no area of that kind saved.
+ * in whole metres: 0 inside it, null with none within 500 m.
  */
 export async function floodPointMetres(
   db: pg.ClientBase,

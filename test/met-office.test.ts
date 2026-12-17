@@ -255,12 +255,17 @@ async function subscribe(
   return chat;
 }
 
-async function notify(now = NOW) {
+/** Buttons under each message sent, in order (kept apart so `sent` stays simple). */
+let buttonsSent: unknown[] = [];
+
+async function notify(now = NOW, down = false) {
   const sent: { to: string; text: string }[] = [];
   const channel: Channel = {
     name: "test",
-    async send(to, text) {
+    async send(to, text, buttons) {
+      if (down) throw new Error("network down");
       sent.push({ to, text });
+      buttonsSent.push(buttons);
     },
   };
   const result = await notifyWeather(db, {
@@ -450,6 +455,53 @@ describe("notifyWeather", () => {
       "UPDATE events SET ended_at = valid_to + interval '1 minute'",
     );
     expect((await notify()).sent).toEqual([]);
+    expect((await notify()).sent).toEqual([]);
+  });
+
+  it("puts the help button under a warning, not under 'cancelled' or 'no longer covers'", async () => {
+    await subscribe();
+    buttonsSent = [];
+    await publish(warning());
+    await notify();
+    await publish(warning({ warningVersion: "2.0", warningLevel: "AMBER" }));
+    await notify();
+    await publish(warning({ warningVersion: "3.0" }, square(-0.1276, 51.5072)));
+    await notify();
+    const help = [[{ text: "What help can I get?", data: "help" }]];
+    expect(buttonsSent).toEqual([help, help, undefined]);
+
+    await db.query("TRUNCATE events CASCADE");
+    buttonsSent = [];
+    await publish(warning());
+    await notify();
+    await publish();
+    await notify();
+    expect(buttonsSent).toEqual([help, undefined]);
+  });
+
+  it("says 'cancelled' once, and never to someone who was not told about the warning", async () => {
+    await subscribe();
+    await subscribe(OSWESTRY, ["08:00", "12:00"]); // held: never told
+    await publish(warning());
+    expect((await notify()).sent).toHaveLength(1);
+    await publish();
+
+    expect((await notify()).sent).toHaveLength(1);
+    expect((await notify()).sent).toEqual([]);
+    expect((await notify(new Date("2026-12-17T12:30:00Z"))).sent).toEqual([]);
+  });
+
+  it("tries again after a failed send, then sends once", async () => {
+    await subscribe();
+    await publish(warning());
+    const warn = console.warn;
+    console.warn = () => {};
+    try {
+      expect(await notify(NOW, true)).toMatchObject({ sent: [], failed: 1 });
+    } finally {
+      console.warn = warn;
+    }
+    expect((await notify()).sent).toHaveLength(1);
     expect((await notify()).sent).toEqual([]);
   });
 

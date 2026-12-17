@@ -238,6 +238,19 @@ describe("in flood alerts", () => {
     );
   });
 
+  it("sends no roads message when no named road crosses the area", async () => {
+    await alert();
+    const box = inbox();
+    await notifyFloods(db, {
+      channels: box.channels,
+      now: NOON,
+      fetchFn: noFetch,
+      roads: async () => [],
+    });
+    expect(box.sent).toHaveLength(1);
+    expect(box.sent[0]).not.toContain("Roads near you");
+  });
+
   it("still sends the alert when the roads cannot be found", async () => {
     await alert();
     const box = inbox();

@@ -467,6 +467,34 @@ describe("notifyFloods", () => {
     expect(sent[0]!.text).toMatch(/^<b>🆘 Severe Flood Warning: Home<\/b>/);
   });
 
+  it("lets a Severe Flood Warning through quiet hours with the other changes for that postcode", async () => {
+    await subscribe({ quiet: ["22:00", "07:00"] });
+    await syncEvents(db, "ea_flood", [
+      warning(WARNING_AREA, "severe_flood_warning"),
+      warning(ALERT_AREA, "flood_alert"),
+    ]);
+
+    const { sent } = await notify(inbox(), new Date("2026-12-15T23:30:00Z"));
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.text).toContain("🆘 Severe Flood Warning");
+    expect(sent[0]!.text).toContain("⚠️ Flood Alert");
+  });
+
+  it("holds the news that a Severe Flood Warning was removed until quiet hours end", async () => {
+    await subscribe({ quiet: ["22:00", "07:00"] });
+    await syncEvents(db, "ea_flood", [
+      warning(WARNING_AREA, "severe_flood_warning"),
+    ]);
+    await notify();
+    await syncEvents(db, "ea_flood", [warning(WARNING_AREA, "ended")]);
+
+    const night = await notify(inbox(), new Date("2026-12-15T23:30:00Z"));
+    expect(night).toMatchObject({ sent: [], held: 1 });
+    const morning = await notify(inbox(), new Date("2026-12-16T07:00:00Z"));
+    expect(morning.sent).toHaveLength(1);
+  });
+
   it("retries a message whose send failed", async () => {
     await subscribe();
     await syncEvents(db, "ea_flood", [warning(WARNING_AREA, "flood_warning")]);
@@ -543,23 +571,33 @@ describe("notifyFloods with people who left", () => {
 });
 
 describe("inQuietHours", () => {
-  it("handles windows across midnight and UK summer time", () => {
-    expect(
-      inQuietHours("22:00:00", "07:00:00", new Date("2026-12-15T23:30:00Z")),
-    ).toBe(true);
-    expect(
-      inQuietHours("22:00:00", "07:00:00", new Date("2026-12-15T07:00:00Z")),
-    ).toBe(false);
-    expect(
-      inQuietHours("22:00:00", "07:00:00", new Date("2026-12-15T12:00:00Z")),
-    ).toBe(false);
-    // 21:30 UTC in July is 22:30 BST.
-    expect(
-      inQuietHours("22:00:00", "07:00:00", new Date("2026-07-01T21:30:00Z")),
-    ).toBe(true);
-    expect(
-      inQuietHours("13:00:00", "14:00:00", new Date("2026-12-15T13:30:00Z")),
-    ).toBe(true);
+  // [start, end, now (UTC), quiet?]. UK time: GMT in winter, BST (UTC+1) in summer.
+  it.each([
+    ["22:00:00", "07:00:00", "2026-12-15T21:59:00Z", false], // a minute before
+    ["22:00:00", "07:00:00", "2026-12-15T22:00:00Z", true], // at the start
+    ["22:00:00", "07:00:00", "2026-12-15T23:30:00Z", true],
+    ["22:00:00", "07:00:00", "2026-12-16T00:00:00Z", true], // midnight
+    ["22:00:00", "07:00:00", "2026-12-16T06:59:00Z", true], // a minute before the end
+    ["22:00:00", "07:00:00", "2026-12-15T07:00:00Z", false], // at the end
+    ["22:00:00", "07:00:00", "2026-12-15T12:00:00Z", false],
+    ["22:00:00", "07:00:00", "2026-07-01T21:30:00Z", true], // 22:30 BST
+    ["22:00:00", "07:00:00", "2026-07-01T06:30:00Z", false], // 07:30 BST
+    ["22:00:00", "07:00:00", "2027-03-28T05:59:00Z", true], // clocks went forward: 06:59 BST
+    ["22:00:00", "07:00:00", "2027-03-28T06:00:00Z", false], // 07:00 BST
+    ["22:00:00", "07:00:00", "2026-10-25T06:59:00Z", true], // clocks went back: 06:59 GMT
+    ["22:00:00", "07:00:00", "2026-10-25T07:00:00Z", false],
+    ["13:00:00", "14:00:00", "2026-12-15T12:59:00Z", false], // same-day window
+    ["13:00:00", "14:00:00", "2026-12-15T13:00:00Z", true],
+    ["13:00:00", "14:00:00", "2026-12-15T13:30:00Z", true],
+    ["13:00:00", "14:00:00", "2026-12-15T14:00:00Z", false],
+    ["13:00:00", "14:00:00", "2026-12-15T23:30:00Z", false],
+  ] as const)("%s–%s at %s: %s", (start, end, now, quiet) => {
+    expect(inQuietHours(start, end, new Date(now))).toBe(quiet);
+  });
+
+  it("is never quiet without both times", () => {
     expect(inQuietHours(null, null, NOON)).toBe(false);
+    expect(inQuietHours("00:00:00", null, NOON)).toBe(false);
+    expect(inQuietHours(null, "23:59:00", NOON)).toBe(false);
   });
 });

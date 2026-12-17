@@ -18,7 +18,9 @@ export async function createTestDb(name: string): Promise<string> {
       `Refusing to create test databases on ${server.hostname}; use a local server.`,
     );
   }
-  const dbName = `postcode_alert_test_${name}`;
+  // Mutation testing runs the same file in several workers at once: one database each.
+  const worker = process.env.STRYKER_MUTATOR_WORKER;
+  const dbName = `postcode_alert_test_${name}${worker ? `_w${worker}` : ""}`;
   if (!/^[a-z0-9_]+$/.test(dbName))
     throw new Error(`Bad test database name: ${dbName}`);
 

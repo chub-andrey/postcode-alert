@@ -160,6 +160,21 @@ describe("removeSubscription and deleteUser", () => {
     ]);
   });
 
+  it("ignores spaces around the name, and never touches another person's postcode", async () => {
+    const me = await newUserId();
+    const other = await newUserId();
+    await add(me, "SW1A 1AA", "Home");
+    await add(other, "M1 1AE", "Home");
+
+    expect(await removeSubscription(db, me, "  Home ")).toBe(true);
+    expect(await removeSubscription(db, me, "Home")).toBe(false);
+    expect((await listSubscriptions(db, other)).map((s) => s.postcode)).toEqual(
+      ["M1 1AE"],
+    );
+    expect(await deleteUser(db, me)).toBe(true);
+    expect(await listSubscriptions(db, other)).toHaveLength(1);
+  });
+
   it("deletes the user together with all their postcodes", async () => {
     const userId = await newUserId();
     await add(userId, "SW1A 1AA", "Home");

@@ -115,8 +115,12 @@ describe("the sandbox database", () => {
       const name = await c.query<{ n: string }>(
         "SELECT current_database() AS n",
       );
+      // The real database's name with _sandbox added.
       expect(name.rows[0]!.n).toBe(
-        "postcode_alert_test_sandbox_working_sandbox",
+        `${new URL(base).pathname.slice(1)}_sandbox`,
+      );
+      expect(name.rows[0]!.n).toMatch(
+        /^postcode_alert_test_sandbox_working(_w\d+)?_sandbox$/,
       );
     } finally {
       c.release();

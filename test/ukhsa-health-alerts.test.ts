@@ -325,6 +325,20 @@ describe("notifyHealthAlerts", () => {
     expect(over.box.sent[0]!.text).toMatch(
       /^<b>✅ The Cold-Health Alert has ended: Home<\/b>\nLondon · SW1A 1AA/,
     );
+    expect(over.box.sent).toHaveLength(1);
+    // Said once only.
+    expect((await round(null, now)).box.sent).toEqual([]);
+  });
+
+  it("does not say an alert ended to someone who never heard of it", async () => {
+    const now = new Date();
+    const day = (n: number) =>
+      new Date(now.getTime() + n * 86_400_000).toISOString();
+    await person([LONDON], true); // quiet all day: the alert is held
+    await round({ status: "Amber", start: day(1), end: day(4) }, now);
+    const over = await round(null, now);
+    expect(over.box.sent).toEqual([]);
+    expect(over.result).toEqual({ sent: 0, held: 0, failed: 0 });
   });
 
   it("says nothing when an alert simply runs out", async () => {
@@ -333,6 +347,82 @@ describe("notifyHealthAlerts", () => {
     const after = new Date("2027-01-09T09:10:00Z");
     expect((await round({ status: "Amber" }, after)).box.sent).toEqual([]);
     expect((await round(null, after)).box.sent).toEqual([]);
+  });
+
+  it("tries again after a failed send, then sends once", async () => {
+    const me = await person([LONDON]);
+    const down: Channel = {
+      name: "test",
+      async send() {
+        throw new Error("network down");
+      },
+    };
+    const failed = await notifyHealthAlerts(db, {
+      channels: { telegram: down },
+      now: JAN_4,
+    });
+    // Nothing yet: the alert is not in the database before the first poll.
+    expect(failed).toEqual({ sent: 0, held: 0, failed: 0 });
+    await pollHealthAlerts(
+      db,
+      "cold",
+      ukhsa({ status: "Amber" }).fetchFn,
+      JAN_4,
+    );
+    const warn = console.warn;
+    console.warn = () => {};
+    try {
+      expect(
+        await notifyHealthAlerts(db, {
+          channels: { telegram: down },
+          now: JAN_4,
+        }),
+      ).toEqual({ sent: 0, held: 0, failed: 1 });
+    } finally {
+      console.warn = warn;
+    }
+    const box = inbox();
+    expect(
+      await notifyHealthAlerts(db, { channels: box.channels, now: JAN_4 }),
+    ).toEqual({ sent: 1, held: 0, failed: 0 });
+    expect(box.sent.map((m) => m.to)).toEqual([me]);
+    expect((await round({ status: "Amber" })).box.sent).toEqual([]);
+  });
+
+  it("puts the help button under an alert, not under 'it has ended', and counts each as cold-health", async () => {
+    await person([LONDON]);
+    await db.query("DELETE FROM sent_messages");
+    const buttons: unknown[] = [];
+    const box: Channel = {
+      name: "test",
+      async send(_to, _text, b) {
+        buttons.push(b);
+      },
+    };
+    const now = new Date();
+    const day = (n: number) =>
+      new Date(now.getTime() + n * 86_400_000).toISOString();
+    await pollHealthAlerts(
+      db,
+      "cold",
+      ukhsa({ status: "Amber", start: day(1), end: day(4) }).fetchFn,
+      now,
+    );
+    await notifyHealthAlerts(db, { channels: { telegram: box }, now });
+    await pollHealthAlerts(db, "cold", ukhsa(null).fetchFn, now);
+    await notifyHealthAlerts(db, { channels: { telegram: box }, now });
+
+    expect(buttons).toEqual([
+      [[{ text: "What help can I get?", data: "help" }]],
+      undefined,
+    ]);
+    const kinds = await db.query<{ kind: string }>(
+      "SELECT kind FROM sent_messages",
+    );
+    expect(kinds.rows.map((r) => r.kind)).toEqual([
+      "cold_health",
+      "cold_health",
+    ]);
   });
 
   it("waits for the end of quiet hours, even when red", async () => {
