@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import type pg from "pg";
 import type { Channel } from "../channels/channel.js";
 import {
@@ -6,7 +5,6 @@ import {
   FLOOD_POINT,
   FLOOD_RADIUS,
 } from "../flood-relevance.js";
-import type { PollResult } from "../ingest/poll-ea-flood.js";
 import { pollEaFloods } from "../ingest/poll-ea-flood.js";
 import type { TileSource } from "../map/render.js";
 import type { RoadSource } from "../ingest/osm-roads.js";
@@ -15,6 +13,16 @@ import { lookupPostcode } from "../postcodes-io.js";
 import { refreshRiverLevels } from "../river-levels.js";
 import { addSubscription, findOrCreateUser } from "../subscriptions.js";
 import { assertSandbox, resetSandbox } from "./db.js";
+import { MORE_SCENARIOS } from "./more-scenarios.js";
+import {
+  eaTime,
+  fixture,
+  LONDON,
+  mustPoll,
+  type Place,
+  type Scenario,
+  type Step,
+} from "./steps.js";
 import { fakeSource } from "./fake-source.js";
 import { silentChannel } from "./test-channel.js";
 
@@ -23,61 +31,6 @@ import { silentChannel } from "./test-channel.js";
 // the earlier steps silently, the last one sent to the maintainer.
 
 type Fetch = typeof fetch;
-
-export interface Place {
-  userId: string;
-  subscriptionId: string;
-  postcode: string;
-  latitude: number;
-  longitude: number;
-  /** Nearest EA flood areas of each kind, if any. */
-  warningArea: { id: string; label: string } | null;
-  alertArea: { id: string; label: string } | null;
-}
-
-export interface StepOptions {
-  channels: Record<string, Channel>;
-  tiles?: TileSource;
-  roads?: RoadSource;
-  now: Date;
-}
-
-/** One poll of a source with its answer replaced, then the real sending. */
-export interface Step {
-  answers: Record<string, string | (() => Response)>;
-  run: (
-    db: pg.ClientBase,
-    fetchFn: Fetch,
-    options: StepOptions,
-  ) => Promise<{ sent: number; held: number; failed: number }>;
-}
-
-export interface Scenario {
-  id: string;
-  /** The postcode of the test place. */
-  postcode: string;
-  /** Quiet hours on for the test person, covering now. */
-  quietHours?: boolean;
-  steps: (place: Place, now: Date) => Step[];
-}
-
-const fixture = (path: string) =>
-  readFileSync(new URL(`../../test/fixtures/${path}`, import.meta.url), "utf8");
-
-/** EA times are UK local time with no offset. */
-function eaTime(when: Date): string {
-  return new Intl.DateTimeFormat("sv-SE", {
-    timeZone: "Europe/London",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  })
-    .format(when)
-    .replace(" ", "T");
-}
 
 // Floods: the real EA answer of 2 Oct 2026 (one Flood Alert in Cumbria), moved to the
 // test place's flood area, with only the area, level and times changed.
@@ -127,12 +80,8 @@ function eaAnswer(
   });
 }
 
-function mustPoll(result: PollResult, what: string): void {
-  if (!result.ok) throw new Error(`${what} poll failed: ${result.error}`);
-}
-
 /** EA says this, then the river levels and flood messages run as in a bot round. */
-function floodStep(
+export function floodStep(
   items: { area: { id: string; label: string }; level: EaLevel }[],
   now: Date,
 ): Step {
@@ -156,9 +105,7 @@ function needArea(
   return area;
 }
 
-const LONDON = "SW1A 1AA";
-
-export const SCENARIOS: Scenario[] = [
+const FLOOD_SCENARIOS: Scenario[] = [
   {
     id: "flood_alert",
     postcode: LONDON,
@@ -251,6 +198,8 @@ export const SCENARIOS: Scenario[] = [
   },
 ];
 
+export const SCENARIOS: Scenario[] = [...FLOOD_SCENARIOS, ...MORE_SCENARIOS];
+
 export interface RunDeps {
   chat: string;
   channel: Channel;
@@ -282,8 +231,13 @@ async function setUpPlace(
     );
   const id = added.subscription.id;
   await checkFloodRelevance(db, id, fetchFn);
-  const where = await db.query<{ lat: number; lon: number }>(
-    "SELECT ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lon FROM subscriptions WHERE id = $1",
+  const where = await db.query<{
+    lat: number;
+    lon: number;
+    district: string | null;
+  }>(
+    `SELECT ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lon,
+            admin_district AS district FROM subscriptions WHERE id = $1`,
     [id],
   );
   const nearest = async (kind: "warning" | "alert") => {
@@ -299,6 +253,7 @@ async function setUpPlace(
     userId: user.id,
     subscriptionId: id,
     postcode: added.subscription.postcode,
+    district: where.rows[0]!.district,
     latitude: where.rows[0]!.lat,
     longitude: where.rows[0]!.lon,
     warningArea: await nearest("warning"),
@@ -338,12 +293,14 @@ export async function runScenario(
     const last = i === steps.length - 1;
     const source = fakeSource(step.answers, fetchFn);
     result = await step.run(db, source.fetch, {
+      chat: deps.chat,
+      place,
       channels: { telegram: last ? deps.channel : silentChannel },
       tiles: last ? deps.tiles : undefined,
       roads: last ? deps.roads : undefined,
       now,
     });
-    if (source.used.size === 0)
+    if (Object.keys(step.answers).length > 0 && source.used.size === 0)
       throw new Error(
         `Step ${i + 1} never asked for its replaced answer: the source's address may have changed.`,
       );

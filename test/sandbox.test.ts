@@ -162,7 +162,7 @@ describe("test messages", () => {
   });
 });
 
-async function play(id: string) {
+async function play(id: string, now?: Date) {
   const scenario = SCENARIOS.find((s) => s.id === id)!;
   const { sent, channel } = telegram();
   const c = await sandbox.connect();
@@ -171,6 +171,7 @@ async function play(id: string) {
       chat: ME,
       channel: testChannel(channel, ME),
       fetchFn: offline,
+      now,
     });
     return { result, texts: sent.map((m) => m.text) };
   } finally {
@@ -231,6 +232,79 @@ describe("flood scenarios, from EA's answer to the message", () => {
     } finally {
       c.release();
     }
+  });
+});
+
+describe("every other source, from its answer to the message", () => {
+  const first = async (id: string, now?: Date) => {
+    const { result, texts } = await play(id, now);
+    expect(result.failed).toBe(0);
+    return { result, text: texts[texts.length - 1] ?? "" };
+  };
+
+  it("Met Office warnings: new, raised, cancelled", async () => {
+    for (const level of ["yellow", "amber", "red"]) {
+      const { result, text } = await first(`weather_${level}`);
+      expect(result.sent).toBe(1);
+      expect(text).toMatch(/^\[TEST\] /);
+      expect(text.toLowerCase()).toContain(level);
+    }
+    expect((await first("weather_raised")).text).toMatch(/raised/i);
+    expect((await first("weather_cancelled")).text).toMatch(/cancelled/i);
+  });
+
+  it("UKHSA cold and heat alerts", async () => {
+    const amber = await first("cold_amber");
+    expect(amber.text).toContain("Amber Cold-Health Alert for London");
+    expect(amber.text).toContain("Cold Weather Payment");
+    expect((await first("cold_raised")).text).toContain(
+      "raised from Amber to Red",
+    );
+    expect((await first("cold_new_dates")).text).toContain("new dates");
+    expect((await first("cold_ended")).text).toContain("has ended");
+    expect((await first("cold_yellow")).result.sent).toBe(0);
+    const heat = await first("heat_amber");
+    expect(heat.text).toContain("Heat-Health Alert");
+    expect(heat.text).not.toContain("Cold Weather Payment");
+  });
+
+  it("UKPN power cuts: cut, new time, restored, planned", async () => {
+    const cut = await first("power_cut");
+    expect(cut.result.sent).toBe(1);
+    expect(cut.text).toContain("SW1A 1AA");
+    expect(cut.text).toContain("105");
+    for (const id of ["power_etr", "power_restored", "power_planned"])
+      expect((await first(id)).result.sent).toBe(1);
+  });
+
+  it("DEFRA air pollution", async () => {
+    const air = await first("air_high");
+    expect(air.result.sent).toBe(1);
+    expect(air.text).toContain("High");
+  });
+
+  it("GOV.UK Emergency Alerts for the test place's district", async () => {
+    const alert = await first("emergency");
+    expect(alert.result.sent).toBe(1);
+    expect(alert.text).toContain("PostcodeAlert test");
+  });
+
+  it("the monthly check-in, in the daytime", async () => {
+    const noon = new Date();
+    noon.setUTCHours(12, 0, 0, 0);
+    expect((await first("checkin", noon)).result.sent).toBe(1);
+  });
+
+  it("feed down and back, new user", async () => {
+    expect((await first("feed_down")).text).toContain(
+      "Feed down: Environment Agency flood warnings",
+    );
+    const back = await play("feed_back");
+    expect(back.texts).toHaveLength(1);
+    expect(back.texts[0]).toContain("Feed working again");
+    expect((await first("new_user")).text).toBe(
+      "[TEST] 👤 New user, 1 postcode (England). People receiving alerts now: 1 (not counting you).",
+    );
   });
 });
 
