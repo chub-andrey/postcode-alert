@@ -1,5 +1,11 @@
 import pg from "pg";
-import { createTelegramBot, setUpProfile } from "../bot/telegram-bot.js";
+import {
+  createTelegramBot,
+  setUpProfile,
+  type TelegramBotOptions,
+} from "../bot/telegram-bot.js";
+import { openSandbox } from "../sandbox/db.js";
+import { Tester } from "../sandbox/tester.js";
 import { telegramChannel } from "../channels/telegram.js";
 import { migrate } from "../db/migrate.js";
 import { recheckUnknownFloodStatus } from "../flood-relevance.js";
@@ -131,7 +137,7 @@ function errorText(err: unknown): string {
 // OSM tiles for maps in alerts and /status, cached in memory for the life of the bot.
 const tiles = osmTiles();
 
-const bot = createTelegramBot({
+const botOptions: TelegramBotOptions = {
   token,
   pool,
   tiles,
@@ -155,8 +161,29 @@ const bot = createTelegramBot({
       "update",
       `⚠️ The bot could not answer someone: ${errorText(err)}`,
     ),
-});
+};
+const bot = createTelegramBot(botOptions);
 const channels = { telegram: telegramChannel(bot.api) };
+
+// /test: the maintainer's checklist, played in a separate sandbox database.
+let sandbox: pg.Pool | null = null;
+if (maintainerChat) {
+  try {
+    sandbox = await openSandbox(process.env.DATABASE_URL);
+    botOptions.tester = new Tester(sandbox, {
+      chat: maintainerChat,
+      channel: channels.telegram,
+      tiles,
+      roads: osmRoads(),
+      post: (reply) =>
+        channels.telegram.send(maintainerChat, reply.text, reply.buttons),
+    });
+  } catch (err) {
+    console.warn(
+      `/test is off: the sandbox database could not be set up (${errorText(err)}).`,
+    );
+  }
+}
 
 /** Feed failures and maintenance notes go to the maintainer's own chat, or only to the log. */
 const toMaintainer: MaintainerSend = async (text) => {
@@ -372,6 +399,7 @@ async function stop(): Promise<void> {
   await bot.stop();
   await queue;
   await pool.end();
+  await sandbox?.end();
 }
 process.once("SIGINT", () => void stop());
 process.once("SIGTERM", () => void stop());

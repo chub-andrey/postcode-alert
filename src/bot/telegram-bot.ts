@@ -9,6 +9,7 @@ import {
   BOT_DESCRIPTION,
   text,
 } from "../messages/bot.js";
+import type { Tester, TesterReply } from "../sandbox/tester.js";
 import {
   BotLogic,
   type NewUser,
@@ -32,6 +33,8 @@ export interface TelegramBotOptions {
   maintainerChat?: string;
   /** The week's numbers, as text, for /stats. */
   stats?: () => Promise<string>;
+  /** /test: the maintainer's checklist, played in the sandbox. */
+  tester?: Tester;
   /** Someone added their first postcode (never the maintainer). */
   onNewUser?: (user: NewUser) => void;
 }
@@ -93,6 +96,18 @@ export function createTelegramBot(options: TelegramBotOptions): Bot {
   bot.command("status", async (ctx) =>
     send(ctx, await withLogic((l) => l.status(chatOf(ctx)))),
   );
+  const isMaintainer = (ctx: Context) =>
+    !!options.maintainerChat && options.maintainerChat === chatOf(ctx);
+
+  // Hidden (not in the command menu): the maintainer's test plan. Anyone else gets /help.
+  bot.command("test", async (ctx) => {
+    if (options.tester && isMaintainer(ctx)) {
+      await sendTester(ctx, await options.tester.menu());
+      return;
+    }
+    await send(ctx, await withLogic(async (l) => l.help()));
+  });
+
   // Hidden (not in the command menu): the maintainer's numbers. Anyone else gets /help.
   bot.command("stats", async (ctx) => {
     if (options.stats && options.maintainerChat === chatOf(ctx)) {
@@ -109,6 +124,15 @@ export function createTelegramBot(options: TelegramBotOptions): Bot {
     if (ctx.message.text.startsWith("/")) {
       await send(ctx, await withLogic(async (l) => l.help()));
       return;
+    }
+    // A reply to the /test bug-note prompt is a note, not a postcode.
+    const prompt = ctx.message.reply_to_message?.text;
+    if (options.tester && isMaintainer(ctx) && prompt) {
+      const card = await options.tester.note(prompt, ctx.message.text);
+      if (card) {
+        await sendTester(ctx, card);
+        return;
+      }
     }
     await ctx.replyWithChatAction("typing");
     const { reply, added, newUser } = await withLogic((l) =>
@@ -133,6 +157,22 @@ export function createTelegramBot(options: TelegramBotOptions): Bot {
     // Always answer, or the button keeps spinning.
     await ctx.answerCallbackQuery();
     if (!ctx.chat) return;
+    const data = ctx.callbackQuery.data;
+    if (data.startsWith("t:")) {
+      if (!options.tester || !isMaintainer(ctx)) return;
+      const result = await options.tester.callback(data);
+      if (result.edit)
+        await ctx
+          .editMessageText(result.edit.text, {
+            link_preview_options: { is_disabled: true },
+            ...(result.edit.buttons
+              ? { reply_markup: keyboardOf(result.edit.buttons) }
+              : {}),
+          })
+          .catch(() => {});
+      if (result.reply) await sendTester(ctx, result.reply);
+      return;
+    }
     const result = await withLogic((l) =>
       l.callback(chatOf(ctx), ctx.callbackQuery.data),
     );
@@ -152,6 +192,23 @@ export function createTelegramBot(options: TelegramBotOptions): Bot {
     options.onError?.(err.error);
   });
   return bot;
+}
+
+function keyboardOf(buttons: { text: string; data: string }[][]) {
+  return InlineKeyboard.from(
+    buttons.map((row) => row.map((b) => InlineKeyboard.text(b.text, b.data))),
+  );
+}
+
+async function sendTester(ctx: Context, reply: TesterReply): Promise<void> {
+  await ctx.reply(reply.text, {
+    link_preview_options: { is_disabled: true },
+    ...(reply.buttons
+      ? { reply_markup: keyboardOf(reply.buttons) }
+      : reply.forceReply
+        ? { reply_markup: { force_reply: true as const } }
+        : {}),
+  });
 }
 
 async function send(ctx: Context, reply: Reply): Promise<void> {
